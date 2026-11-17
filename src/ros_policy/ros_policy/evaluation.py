@@ -15,7 +15,7 @@ class Evaluation:
     """
 
     def __init__(self, robot: State, threshold: float = 0.1, wall_penalty: float = 1.0,
-                 transport_reward: float = 1.0, deposit_reward: float = 1000.0, removal_factor: float = 1.0,
+                 transport_reward: float = 1.0, deposit_reward: float = 10000.0, removal_factor: float = 1.0,
                  turn_penalty: float = 0.1, backward_penalty: float = 0.1) -> None:
         self.robot, self.threshold = robot, threshold
         self.wall_penalty, self.transport_reward = wall_penalty, transport_reward
