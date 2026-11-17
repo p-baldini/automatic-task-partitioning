@@ -1,4 +1,5 @@
 """A random behavioral policy based on FSMs."""
+import math
 import random
 import rclpy
 
@@ -7,8 +8,14 @@ from rclpy.signals import SignalHandlerOptions
 from geometry_msgs.msg import Twist
 from std_msgs.msg import Float32MultiArray
 
-from .fsms import random_fsm
+from .fsm import FSM
+from .fsms import mutate, random_fsm
 from .state import State
+
+
+def evaluate(fsm: FSM) -> float:
+    """Performance of the FSM over the last evaluation period; higher is better. Dummy for now."""
+    return random.random()
 
 
 class Policy(Node):
@@ -16,23 +23,27 @@ class Policy(Node):
     def __init__(self) -> None:
         super().__init__("policy")
         param = lambda name, value: self.declare_parameter(name, value).value
-        max_behaviors = param("max_behaviors", 5)
-        max_transitions = param("max_transitions", 3)                # per behavior
+        self.max_behaviors = param("max_behaviors", 5)
+        self.max_transitions = param("max_transitions", 3)                # per behavior
+        self.mutation_rate = param("mutation_rate", 0.2)             # probability of each change (see mutate)
+        evaluation_period = param("evaluation_period", 90.0)         # s each FSM runs before being evaluated
         seed = param("seed", -1)                                     # < 0: random
         control_period = param("control_period", 0.1)                # s
 
-        rng = random.Random(None if seed < 0 else seed)
+        self.rng = rng = random.Random(None if seed < 0 else seed)
         self.robot = State(step_counter=0, proximity=[0.0] * 7, ground=[], motors=[0.0, 0.0])
-        self.fsm = random_fsm(self.robot, max_behaviors, max_transitions, rng)
+        self.fsm = random_fsm(self.robot, self.max_behaviors, self.max_transitions, rng)
         self.fsm.state.reset()  # the FSM resets only the states it enters
         self.get_logger().info(
             f"random FSM: {len(self.fsm.behaviors)} behaviors, {len(self.fsm.transitions)} transitions"
         )
+        self.best, self.best_score = self.fsm, -math.inf  # the first evaluation always sets it
 
         self.cmd_vel_pub = self.create_publisher(Twist, "cmd_vel", 10)
         self.create_subscription(Float32MultiArray, "proximity", self._on_proximity, 10)
         self.create_subscription(Float32MultiArray, "ground", self._on_ground, 10)
         self.create_timer(control_period, self._step)
+        self.create_timer(evaluation_period, self._evaluate)
 
     def _on_proximity(self, msg: Float32MultiArray) -> None:
         self.robot.proximity = list(msg.data)
@@ -52,6 +63,18 @@ class Policy(Node):
         cmd.linear.x = float(linear)
         cmd.angular.z = float(angular)
         self.cmd_vel_pub.publish(cmd)
+
+    def _evaluate(self) -> None:
+        """Score the running FSM, keep it if the best so far, then run a mutant of the best."""
+        score = evaluate(self.fsm)
+        if score >= self.best_score:
+            self.best, self.best_score = self.fsm, score
+        self.get_logger().info(f"FSM score {score:.3f} (best {self.best_score:.3f})")
+        self.fsm = mutate(self.best, self.robot, self.max_behaviors, self.max_transitions, self.mutation_rate, self.rng)
+        self.fsm.state.reset() # the FSM resets only the states it enters
+        self.get_logger().info(
+            f"mutant FSM: {len(self.fsm.behaviors)} behaviors, {len(self.fsm.transitions)} transitions"
+        )
 
     def _log_switch(self, previous) -> None:
         name = lambda b: f"{type(b).__name__}#{self.fsm.behaviors.index(b)}"
