@@ -29,13 +29,15 @@ class Policy(Node):
         transport_reward = param("transport_reward", 1.0)            # per step moving with a prey ahead
         deposit_reward = param("deposit_reward", 1000.0)             # per prey moved into the nest
         removal_factor = param("removal_factor", 1.0)                # per prey moved out of the nest, x deposit_reward
+        turn_penalty = param("turn_penalty", 0.1)                    # per step spinning in place at full speed
+        backward_penalty = param("backward_penalty", 0.1)            # per step moving backward at full speed
 
         self.rng = rng = random.Random(None if seed < 0 else seed)
         self.robot = State(step_counter=0, proximity=[0.0] * 7, ground=[], motors=[0.0, 0.0])
         self.fsm = random_fsm(self.robot, self.max_behaviors, self.max_transitions, rng)
         self.fsm.state.reset()  # the FSM resets only the states it enters
         self.evaluation = Evaluation(self.robot, threshold, wall_penalty, transport_reward, deposit_reward,
-                                     removal_factor)
+                                     removal_factor, turn_penalty, backward_penalty)
         self.get_logger().info(
             f"random FSM: {len(self.fsm.behaviors)} behaviors, {len(self.fsm.transitions)} transitions"
         )
