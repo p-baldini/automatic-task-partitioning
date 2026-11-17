@@ -8,14 +8,9 @@ from rclpy.signals import SignalHandlerOptions
 from geometry_msgs.msg import Twist
 from std_msgs.msg import Float32MultiArray
 
-from .fsm import FSM
+from .evaluation import Evaluation
 from .fsms import mutate, random_fsm
 from .state import State
-
-
-def evaluate(fsm: FSM) -> float:
-    """Performance of the FSM over the last evaluation period; higher is better. Dummy for now."""
-    return random.random()
 
 
 class Policy(Node):
@@ -29,11 +24,18 @@ class Policy(Node):
         evaluation_period = param("evaluation_period", 90.0)         # s each FSM runs before being evaluated
         seed = param("seed", -1)                                     # < 0: random
         control_period = param("control_period", 0.1)                # s
+        threshold = param("obstacle_threshold", 0.1)                 # proximity in [0,1]
+        wall_penalty = param("wall_penalty", 1.0)                    # per step moving against a wall
+        transport_reward = param("transport_reward", 1.0)            # per step moving with a prey ahead
+        deposit_reward = param("deposit_reward", 1000.0)             # per prey moved into the nest
+        removal_factor = param("removal_factor", 1.0)                # per prey moved out of the nest, x deposit_reward
 
         self.rng = rng = random.Random(None if seed < 0 else seed)
         self.robot = State(step_counter=0, proximity=[0.0] * 7, ground=[], motors=[0.0, 0.0])
         self.fsm = random_fsm(self.robot, self.max_behaviors, self.max_transitions, rng)
         self.fsm.state.reset()  # the FSM resets only the states it enters
+        self.evaluation = Evaluation(self.robot, threshold, wall_penalty, transport_reward, deposit_reward,
+                                     removal_factor)
         self.get_logger().info(
             f"random FSM: {len(self.fsm.behaviors)} behaviors, {len(self.fsm.transitions)} transitions"
         )
@@ -56,6 +58,7 @@ class Policy(Node):
         self.fsm.step()
         if self.fsm.state is not previous:
             self._log_switch(previous)
+        self.evaluation.step()
         self.robot.step_counter += 1
 
         linear, angular = self.robot.direction()
@@ -66,12 +69,13 @@ class Policy(Node):
 
     def _evaluate(self) -> None:
         """Score the running FSM, keep it if the best so far, then run a mutant of the best."""
-        score = evaluate(self.fsm)
+        score = self.evaluation.score
         if score >= self.best_score:
             self.best, self.best_score = self.fsm, score
         self.get_logger().info(f"FSM score {score:.3f} (best {self.best_score:.3f})")
         self.fsm = mutate(self.best, self.robot, self.max_behaviors, self.max_transitions, self.mutation_rate, self.rng)
         self.fsm.state.reset() # the FSM resets only the states it enters
+        self.evaluation.reset()
         self.get_logger().info(
             f"mutant FSM: {len(self.fsm.behaviors)} behaviors, {len(self.fsm.transitions)} transitions"
         )
