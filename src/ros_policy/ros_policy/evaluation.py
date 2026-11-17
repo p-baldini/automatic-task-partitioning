@@ -9,14 +9,18 @@ class Evaluation:
     - moving forward against a wall (something wider than a prey ahead) costs `wall_penalty`;
     - moving forward with a prey ahead (transporting it) earns `transport_reward`;
     - entering the nest with a prey ahead (the prey moved into the nest) earns `deposit_reward`;
-    - leaving the nest with a prey ahead (the prey moved out of the nest) costs `removal_factor * deposit_reward`.
+    - leaving the nest with a prey ahead (the prey moved out of the nest) costs `removal_factor * deposit_reward`;
+    - turning costs up to `turn_penalty`, proportionally to the turn rate (full at a spin in place at full speed);
+    - moving backward costs up to `backward_penalty`, proportionally to the speed (full at full speed).
     """
 
     def __init__(self, robot: State, threshold: float = 0.1, wall_penalty: float = 1.0,
-                 transport_reward: float = 1.0, deposit_reward: float = 1000.0, removal_factor: float = 1.0) -> None:
+                 transport_reward: float = 1.0, deposit_reward: float = 1000.0, removal_factor: float = 1.0,
+                 turn_penalty: float = 0.1, backward_penalty: float = 0.1) -> None:
         self.robot, self.threshold = robot, threshold
         self.wall_penalty, self.transport_reward = wall_penalty, transport_reward
         self.deposit_reward, self.removal_factor = deposit_reward, removal_factor
+        self.turn_penalty, self.backward_penalty = turn_penalty, backward_penalty
         self.score, self.in_nest = 0.0, None  # in_nest: None until the first ground reading
 
     def reset(self) -> None:
@@ -34,6 +38,10 @@ class Evaluation:
             self.score -= self.wall_penalty
         if forward and carrying:
             self.score += self.transport_reward
+
+        left, right = self.robot.motors  # in [-1,1]
+        self.score -= self.turn_penalty * abs(right - left) / 2
+        self.score -= self.backward_penalty * max(0.0, -(left + right) / 2)
 
         zone = self.robot.zone
         if zone is None:
