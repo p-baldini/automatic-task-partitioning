@@ -6,7 +6,7 @@ from .behavior import Behavior
 
 
 class Leave(Behavior):
-    """Backs off, turns in place by a random angle, then stops."""
+    """Backs off, turns in place by a random angle, then stops. Done returns True once the operation is completed."""
 
     def __init__(self, robot_state: State, period: float, backoff_time: float, linear_speed: float,
                  angular_speed: float, min_angle: float = math.pi / 2) -> None:
@@ -16,6 +16,10 @@ class Leave(Behavior):
         self.spin = angular_speed * State.INTERWHEEL_DISTANCE / 2 / State.MAX_WHEEL_SPEED        # wheel speed
         self.turn = 0  # +1: turn left (counterclockwise), -1: turn right
         self.backoff_end = self.turn_end = 0
+
+    @property
+    def done(self) -> bool:
+        return self.state.step_counter >= self.turn_end
 
     def reset(self) -> None:
         left, right = self.state.front[0] + self.state.front[1], self.state.front[3] + self.state.front[4]

@@ -1,4 +1,5 @@
 """Conditions that enable the FSM to change behavior."""
+from .done import Done
 from .ground import Ground
 from .obstacle import Obstacle
 from .prey import Prey
