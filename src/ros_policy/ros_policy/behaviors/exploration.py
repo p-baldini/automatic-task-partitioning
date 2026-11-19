@@ -13,14 +13,18 @@ MAX_TURN = math.ceil(2 * math.pi / (ANGULAR_SPEED := 1.5) / 0.1)    # 2π / 1.5 
 class Exploration(Behavior):
     """Random walk: straight runs and turns in place, both of random duration (in steps)."""
 
-    def __init__(self, robot_state: State, max_straight: int) -> None:
+    def __init__(self, robot_state: State, mu_steps: int) -> None:
         self.state = robot_state
-        self.max_straight = max_straight
+        self.mu_steps = mu_steps
         self.duration = 0
 
     def reset(self) -> None:
         self.state.set_heading(magnitude=1, angle=0)
-        self.duration = random.randint(0, self.max_straight)
+        # convert desired mu to lognormal mu; sigma is 0.5
+        self.duration = random.lognormvariate(
+            mu=math.log(self.mu_steps ** 2 / math.sqrt(self.mu_steps ** 2 + 0.5 ** 2)),
+            sigma=math.sqrt(math.log(1 + (0.5 ** 2 / self.mu_steps ** 2)))
+        )
 
     def step(self) -> None:
         if self.duration <= 0:
