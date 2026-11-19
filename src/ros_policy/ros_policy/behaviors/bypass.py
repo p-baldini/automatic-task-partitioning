@@ -40,5 +40,4 @@ class Bypass(Behavior):
             linear, angular = self.arc_speed, self.side * self.arc_speed / ORBIT_RADIUS
         else:                         # turn slowly back towards the prey
             linear, angular = 0.0, self.side * State.ANGULAR_SPEED / 2
-        delta = angular * State.INTERWHEEL_DISTANCE / 2
-        self.state.set_speed(*(max(-1.0, min(1.0, speed / State.MAX_WHEEL_SPEED)) for speed in (linear - delta, linear + delta)))
+        self.state.set_velocity(linear, angular)
