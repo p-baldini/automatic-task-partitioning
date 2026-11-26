@@ -1,0 +1,15 @@
+[package]
+name = "ros_odometry"
+version = "0.1.0"
+edition = "2021"
+autotests = false # tests/ holds unit tests of the binary, included by src/odometry.rs
+
+[[bin]]
+name = "odometry"
+path = "src/main.rs"
+
+[dependencies]
+rclrs = "0.7"
+std_msgs = "*"
+std_srvs = "*"
+geometry_msgs = "*"
