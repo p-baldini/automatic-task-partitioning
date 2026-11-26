@@ -36,17 +36,12 @@ class State:
     robot_ahead: bool = False                   # whether a robot is ahead (from the robot_ahead topic)
 
     @property
-    def nest_bearing(self) -> Optional[float]:
-        """Direction [rad] of the nest wrt the robot facing (positive left); None while the nest is unknown."""
-        return None if self.nest is None else math.atan2(self.nest[1], self.nest[0])
-
-    @property
     def nest_location(self) -> Optional[Tuple[float, float]]:
         """(distance [m], bearing [rad] wrt the robot facing, positive left) of the nest; None if unknown."""
         if self.nest is None:
             return None
-        # The nest lies opposite to the robot as seen from the nest
-        return self.nest[0], math.atan2(math.sin(self.nest[1] + math.pi), math.cos(self.nest[1] + math.pi))
+        x, y = self.nest
+        return math.hypot(x, y), math.atan2(y, x)
 
     @property
     def nest_bearing(self) -> Optional[float]:

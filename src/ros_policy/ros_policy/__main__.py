@@ -11,6 +11,7 @@ from std_srvs.srv import Trigger
 
 from .fsms import mutate, random_fsm
 from .state import State, Zone
+from .transitions.wide import is_wide
 
 
 class Policy(Node):
@@ -21,67 +22,36 @@ class Policy(Node):
         self.max_behaviors = param("max_behaviors", 5)
         self.max_transitions = param("max_transitions", 3)           # per behavior
         self.mutation_rate = param("mutation_rate", 0.2)             # probability of each change (see mutate)
-        kind = param("fsm", "evolve")                                # "evolve" | "minimal" (kept as is)
-        self.evolve = kind == "evolve"
-        evaluation_period = param("evaluation_period", 300.0)        # s each FSM runs before being evaluated
-        grace_period = param("grace_period", 10.0)                   # s at the start of a trial that are not scored
-        self.reevaluation = param("reevaluation_probability", 0.1)   # chance to run the best again, not a mutant
-        self.discount = param("discount", 0.95)                      # the best score shrinks by this at each evaluation
-        self.bootstrap_score = param("bootstrap_score", 0.0)      # random FSMs are run until one scores this much
+        evaluation_period = param("evaluation_period", 90.0)         # s each FSM runs before being evaluated
         seed = param("seed", -1)                                     # < 0: random
-        control_period = param("control_period", 0.1)                # s, a simulation step (the policy clock)
+        control_period = param("control_period", 0.1)                # s
         self.threshold = param("obstacle_threshold", 0.1)            # proximity in [0,1]
 
         self.rng = rng = random.Random(None if seed < 0 else seed)
-        self.robot = State(step_counter=0, proximity=[0.0] * 7, ground=[], motors=[0.0, 0.0], neighbors=[])
-        if self.evolve:
-            self.fsm = random_fsm(self.robot, self.max_behaviors, self.max_transitions, rng)
-        else:
-            self.fsm = minimal_fsm(self.robot)
+        self.robot = State(step_counter=0, proximity=[0.0] * 7, ground=[], motors=[0.0, 0.0])
+        self.fsm = random_fsm(self.robot, self.max_behaviors, self.max_transitions, rng)
         self.fsm.state.reset()  # the FSM resets only the states it enters
         self.get_logger().info(
-            f"{'random' if self.evolve else kind} FSM: {len(self.fsm.behaviors)} behaviors, "
-            f"{len(self.fsm.transitions)} transitions"
+            f"random FSM: {len(self.fsm.behaviors)} behaviors, {len(self.fsm.transitions)} transitions"
         )
         self.best, self.best_score = self.fsm, -math.inf  # the first evaluation always sets it
-        self.best_evaluations = 0  # evaluations averaged in best_score
-        self.reevaluating = False  # whether the running FSM is the best one, run again
-        self.bootstrapping = self.evolve  # whether no FSM scored bootstrap_score yet (see _evaluate)
-        self.evaluation_steps = max(1, round(evaluation_period / control_period))
-        self.grace_steps = min(self.evaluation_steps - 1, max(0, round(grace_period / control_period)))
-        self.trial_start = 0  # step at which the running FSM started
+        self.score = self.evaluated = 0.0  # score from the evaluation node: latest, and at the last evaluation
 
-        # The simulator publishes one reading per sensor at each step, then waits for the command (lockstep):
-        # one step of the policy per set of readings (proximity, ground, neighbors). The topics keep their last message (see ros_thymio).
-        qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        self.fresh = set()  # sensors read since the last step
-        self.cmd_vel_pub = self.create_publisher(Twist, "cmd_vel", qos)
-        self.create_subscription(Float32MultiArray, "proximity", self._on_proximity, qos)
-        self.create_subscription(Float32MultiArray, "ground", self._on_ground, qos)
-        self.create_subscription(Float32MultiArray, "neighbors", self._on_neighbors, qos)
+        self.motors_pub = self.create_publisher(Twist, "motors", 10)
+        self.create_subscription(Float32MultiArray, "proximity", self._on_proximity, 10)
+        self.create_subscription(Float32MultiArray, "ground", self._on_ground, 10)
+        self.create_subscription(Bool, "robot_ahead", self._on_robot_ahead, 10)
+        self.create_subscription(Float64, "score", self._on_score, 10)
+        self.create_subscription(Vector3, "positions/nest", self._on_nest, 10)
+        self.register_nest = self.create_client(Trigger, "register/nest")  # ros_odometry
+        self.create_timer(control_period, self._step)
+        self.create_timer(evaluation_period, self._evaluate)
 
     def _on_proximity(self, msg: Float32MultiArray) -> None:
         self.robot.proximity = list(msg.data)
-        self._on_reading("proximity")
-
-    def _on_neighbors(self, msg: Float32MultiArray) -> None:
-        self.robot.neighbors = list(zip(msg.data[0::2], msg.data[1::2]))  # (range, bearing) pairs
-        self._on_reading("neighbors")
 
     def _on_ground(self, msg: Float32MultiArray) -> None:
         self.robot.ground = list(msg.data)
-        self._on_reading("ground")
-
-    def _on_reading(self, sensor: str) -> None:
-        self.fresh.add(sensor)
-        if len(self.fresh) == 3:
-            self.fresh.clear()
-            elapsed = self.robot.step_counter - self.trial_start
-            if elapsed >= self.evaluation_steps:
-                self._evaluate()
-            elif elapsed == self.grace_steps:
-                self.evaluation.reset()  # the score counts from here: the start is still the previous FSM's doing
-            self._step()
 
     def _on_robot_ahead(self, msg: Bool) -> None:
         self.robot.robot_ahead = msg.data
@@ -93,13 +63,11 @@ class Policy(Node):
         self.score = msg.data
 
     def _step(self) -> None:
-        if self.robot.zone is Zone.NEST:
-            self.robot.set_nest()  # odometry tracks the nest from the last point the robot saw it
         previous = self.fsm.state
         self.fsm.step()
         if is_wide(self.robot.front, self.threshold):  # never push against walls: odometry would count it as motion
             linear, angular = self.robot.direction()
-            self.robot.set_velocity(min(0.0, linear), angular) # TODO move in behaviors
+            self.robot.set_velocity(min(0.0, linear), angular)  # TODO move in behaviors
         if self.fsm.state is not previous:
             self._log_switch(previous)
         self.robot.step_counter += 1
@@ -123,8 +91,7 @@ class Policy(Node):
         self.fsm = mutate(self.best, self.robot, self.max_behaviors, self.max_transitions, self.mutation_rate, self.rng)
         self.fsm.state.reset() # the FSM resets only the states it enters
         self.get_logger().info(
-            f"{'re-evaluating the best' if self.reevaluating else 'random' if self.bootstrapping else 'mutant'} FSM: {len(self.fsm.behaviors)} behaviors, "
-            f"{len(self.fsm.transitions)} transitions"
+            f"mutant FSM: {len(self.fsm.behaviors)} behaviors, {len(self.fsm.transitions)} transitions"
         )
 
     def _log_switch(self, previous) -> None:
