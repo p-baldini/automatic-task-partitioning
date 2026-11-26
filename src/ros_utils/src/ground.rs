@@ -14,7 +14,7 @@ impl Color {
             Color::Gray => (0.005, 0.75),
             Color::White => (0.75, f32::INFINITY),
         };
-        return low <= level && level < high
+        low <= level && level < high
     }
 
     /// Color under the ground sensors, or None before the first reading.
