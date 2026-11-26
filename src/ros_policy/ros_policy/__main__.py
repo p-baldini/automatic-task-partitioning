@@ -4,6 +4,7 @@ import random
 import rclpy
 
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.signals import SignalHandlerOptions
 from geometry_msgs.msg import Twist
 from std_msgs.msg import Float32MultiArray
@@ -12,7 +13,8 @@ from .evaluation import Evaluation
 from .fsm import FSM
 from .minimal import minimal_fsm
 from .fsms import mutate, random_fsm
-from .state import State
+from .state import State, Zone
+from .transitions.wide import is_wide
 
 
 class Policy(Node):
