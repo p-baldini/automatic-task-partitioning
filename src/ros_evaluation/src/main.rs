@@ -19,12 +19,13 @@ fn main() -> Result<(), RclrsError> {
     let register_nest = node.create_client::<Trigger>("register/nest")?; // ros_odometry
     let worker = node.create_worker(Evaluation::new(threshold as f32));
 
-    worker.create_subscription("proximity", |e: &mut Evaluation, msg: Float32MultiArray| e.proximity = msg.data)?;
-    worker.create_subscription("ground", |e: &mut Evaluation, msg: Float32MultiArray| e.ground = msg.data)?;
-    worker.create_subscription("motors", |e: &mut Evaluation, msg: Twist| e.command = (msg.linear.x, msg.angular.z))?;
-    worker.create_subscription("positions/nest", |e: &mut Evaluation, msg: Vector3| e.nest = Some((msg.x, msg.y)))?;
-    worker.create_subscription("messages", |e: &mut Evaluation, msg: UInt8MultiArray| e.inbox.push(msg.data))?;
-    worker.create_timer_repeating(Duration::from_secs_f64(period), move |e: &mut Evaluation| {
+    // Keep every handle until spinning: dropping one stops its subscription or timer
+    let _proximity = worker.create_subscription("proximity", |e: &mut Evaluation, msg: Float32MultiArray| e.proximity = msg.data)?;
+    let _ground = worker.create_subscription("ground", |e: &mut Evaluation, msg: Float32MultiArray| e.ground = msg.data)?;
+    let _motors = worker.create_subscription("motors", |e: &mut Evaluation, msg: Twist| e.command = (msg.linear.x, msg.angular.z))?;
+    let _nest = worker.create_subscription("positions/nest", |e: &mut Evaluation, msg: Vector3| e.nest = Some((msg.x, msg.y)))?;
+    let _messages = worker.create_subscription("messages", |e: &mut Evaluation, msg: UInt8MultiArray| e.inbox.push(msg.data))?;
+    let _timer = worker.create_timer_repeating(Duration::from_secs_f64(period), move |e: &mut Evaluation| {
         e.step();
         if let Err(error) = score.publish(Float64 { data: e.score }) {
             log_error!("evaluation", "cannot publish the score: {error}");
