@@ -8,6 +8,7 @@ from .behaviors import Behavior, Bypass, Exploration, Thigmotaxis, Transport
 from .fsm import FSM
 from .state import State, Zone
 from .transitions import Done, Ground, Obstacle, Prey, Timed, Transition, Wall
+from .transitions.transition import And
 
 # Same defaults as the node in __main__.py
 PERIOD = 0.1  # s, control period
@@ -37,6 +38,11 @@ def _transition(r: State, rng: random.Random) -> Transition:
         lambda: Timed(r, steps(3.0)),
         lambda: Done(),
     ])()
+
+
+def recombine(t: Transition, r: State, rng: random.Random) -> Transition:
+    """A conjunction of two conditions loses one of them; any other condition gets a random one in conjunction."""
+    return rng.choice(t.parts) if isinstance(t, And) else t & _transition(r, rng)
 
 
 def _link(t: Transition, origin: Behavior, target: Behavior) -> Transition:
@@ -88,11 +94,14 @@ def mutate(fsm: FSM, robot: State, max_behaviors: int, max_transitions: int, p: 
     # drop the transitions of removed behaviors, and remove each of the others with probability p
     survivors = [t for t in child.transitions if new.get(t.origin) and new.get(t.target) and rng.random() >= p]
 
-    # substitute the condition with probability p, and attach to the new origin and target
-    kept_t = [
-        _link(_transition(robot, rng) if rng.random() < p else t, new[t.origin], new[t.target])
-        for t in survivors
-    ]
+    # substitute the condition with probability p, else recombine it with probability p; attach to the new origin and
+    # target
+    def condition(t: Transition) -> Transition:
+        if rng.random() < p:
+            return _transition(robot, rng)
+        return recombine(t, robot, rng) if rng.random() < p else t
+
+    kept_t = [_link(condition(t), new[t.origin], new[t.target]) for t in survivors]
 
     # consider adding transitions out of each behavior, while under the limit
     def additions(origin: Behavior) -> list:
