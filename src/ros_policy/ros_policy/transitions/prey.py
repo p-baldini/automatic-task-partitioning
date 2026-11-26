@@ -12,5 +12,7 @@ class Prey(Transition):
         self.negated = negated
 
     def is_active(self) -> bool:
-        v = max(self.state.front) > self.threshold and not is_wide(self.state.front, self.threshold)
+        v = max(self.state.front) > self.threshold \
+            and not is_wide(self.state.front, self.threshold) \
+            and not self.state.robot_ahead
         return not v if self.negated else v
