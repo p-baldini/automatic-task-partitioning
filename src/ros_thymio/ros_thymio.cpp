@@ -67,7 +67,7 @@ void CRosThymio::Init(TConfigurationNode& t_node)
     m_pcGroundPub = m_pcNode->create_publisher<std_msgs::msg::Float32MultiArray>("ground", 10);
 
     auto cCmdVelCallback = [this](const geometry_msgs::msg::Twist::SharedPtr pc_msg){ m_cCmdVel = *pc_msg; };
-    m_pcCmdVelSub = m_pcNode->create_subscription<geometry_msgs::msg::Twist>("cmd_vel", 10, cCmdVelCallback);
+    m_pcCmdVelSub = m_pcNode->create_subscription<geometry_msgs::msg::Twist>("motors", 10, cCmdVelCallback);
 }
 
 void CRosThymio::ControlStep()

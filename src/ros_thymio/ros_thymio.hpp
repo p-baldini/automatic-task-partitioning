@@ -18,7 +18,7 @@
  *                                 [0..4] front left -> front right, [5] rear left, [6] rear right)
  *   publishes  /<id>/ground     std_msgs/Float32MultiArray  (2 readings, [0,1] grayscale: [0] left, [1] right)
  *                                 only if the Thymio_ground sensor is declared
- *   subscribes /<id>/cmd_vel    geometry_msgs/Twist         (linear.x [m/s], angular.z [rad/s])
+ *   subscribes /<id>/motors     geometry_msgs/Twist         (linear.x [m/s], angular.z [rad/s])
  *
  * XML params (all optional):
  *   <params max_wheel_speed="10" />   wheel speed clamp [cm/s] (real Thymio tops out around 20)
