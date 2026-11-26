@@ -26,7 +26,7 @@ class State:
     ANGULAR_SPEED = 1.5                 # rad/s
     STEP_DURATION = 0.1                 # 100ms
 
-    step_counter: int                   # a value containing the steps count since the start of the simulation.
+    step_counter: int = 0               # a value containing the steps count since the start of the simulation.
     proximity: Tuple[7 * float] = None  # 7 values in [0,1]: the first 5 contain the value of the front proximity
                                         # sensors, left to right; the last 2 contains the value of the 2 rear sensors.
     ground: Tuple[2 * float] = None     # 2 values in [0,1]: left and right readings; empty until the first reading.
@@ -39,6 +39,19 @@ class State:
     def nest_bearing(self) -> Optional[float]:
         """Direction [rad] of the nest wrt the robot facing (positive left); None while the nest is unknown."""
         return None if self.nest is None else math.atan2(self.nest[1], self.nest[0])
+
+    @property
+    def nest_location(self) -> Optional[Tuple[float, float]]:
+        """(distance [m], bearing [rad] wrt the robot facing, positive left) of the nest; None if unknown."""
+        if self.nest is None:
+            return None
+        # The nest lies opposite to the robot as seen from the nest
+        return self.nest[0], math.atan2(math.sin(self.nest[1] + math.pi), math.cos(self.nest[1] + math.pi))
+
+    @property
+    def nest_bearing(self) -> Optional[float]:
+        """Direction [rad] of the nest wrt the robot facing (positive left); None if unknown, or if at the nest."""
+        return None if self.nest_location is None or self.nest_location[0] < 1e-3 else self.nest_location[1]
 
     @property
     def front(self) -> Tuple[float]:
@@ -68,8 +81,9 @@ class State:
     def set_heading(self, magnitude: float, angle: float) -> None:
         """Convert magnitude and direction to left and right wheel speeds and set them to the robot."""
         angle = math.atan2(math.sin(angle), math.cos(angle))  # normalize to [-pi, pi]
-        linear, angular = magnitude * max(0.0, math.cos(angle)), angle * self.INTERWHEEL_DISTANCE / 2
-        self.set_speed(linear - angular, linear + angular)
+        linear = magnitude * max(0.0, math.cos(angle)) * self.MAX_WHEEL_SPEED
+        angular = max(-self.ANGULAR_SPEED, min(self.ANGULAR_SPEED, angle)) * self.INTERWHEEL_DISTANCE / 2
+        self.set_speed((linear - angular) / self.MAX_WHEEL_SPEED , (linear + angular) / self.MAX_WHEEL_SPEED)
 
     def set_speed(self, left_velocity: float, right_velocity: float) -> None:
         """Set left and right wheel speeds of the motors (in [-1,1])."""
