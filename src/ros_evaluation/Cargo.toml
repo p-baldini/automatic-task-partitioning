@@ -1,0 +1,16 @@
+[package]
+name = "ros_evaluation"
+version = "0.1.0"
+edition = "2021"
+autotests = false # tests/ holds unit tests of the binary, included by src/evaluation.rs
+
+[[bin]]
+name = "evaluation"
+path = "src/main.rs"
+
+[dependencies]
+rclrs = "0.7"
+std_msgs = "*"
+geometry_msgs = "*"
+std_srvs = "*"
+ros_utils = { path = "../ros_utils" }
