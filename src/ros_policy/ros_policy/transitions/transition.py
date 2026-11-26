@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from ..behaviors import Behavior
+from ..behaviors.behavior import Behavior
 
 
 class Transition:
