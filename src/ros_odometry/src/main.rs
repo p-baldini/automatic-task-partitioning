@@ -2,19 +2,18 @@
 //!
 //!   parameter  `positions`         string[]                    names of the positions to track (e.g., ["nest"])
 //!   subscribes `motors`            geometry_msgs/Twist         (linear.x [m/s], angular.z [rad/s]), as ros_thymio does
-//!   subscribes `proximity`         std_msgs/Float32MultiArray  only as a clock: ros_thymio publishes it once per
-//!                                                              simulation tick, when it applies the last command
 //!   service    `register/<name>`   std_srvs/Trigger            sets position <name> to the current robot position
 //!   publishes  `positions/<name>`  geometry_msgs/Vector3       vector [m] from the robot to position <name>, in the
 //!                                                              robot frame (x forward, y left; z always 0)
 //!
-//! The odometry follows the simulation time (paused, slower or faster than real time alike), not the wall clock.
+//! The odometry integrates the commands every `tick_period` of the node clock, over the time actually elapsed: run
+//! with use_sim_time, it follows the simulation time (paused, slower or faster than real time alike).
 //! Each position is published whenever the robot moves and when it is registered; never before its first registration.
 use std::sync::Arc;
+use std::time::Duration;
 
 use geometry_msgs::msg::{Twist, Vector3};
-use rclrs::{Context, CreateBasicExecutor, Publisher, RclrsError, RclrsErrorFilter, SpinOptions, log_error};
-use std_msgs::msg::Float32MultiArray;
+use rclrs::{Context, CreateBasicExecutor, IntoTimerOptions, Publisher, RclrsError, RclrsErrorFilter, SpinOptions, Time, log_error};
 use std_srvs::srv::{Trigger, Trigger_Request, Trigger_Response};
 
 mod odometry;
@@ -31,7 +30,7 @@ fn main() -> Result<(), RclrsError> {
         names.iter().map(|name| node.create_publisher(format!("positions/{name}").as_str())).collect::<Result<_, _>>()?;
     let worker = node.create_worker(Odometry::new(max_wheel_speed, names.len()));
 
-    // Keep every handle until spinning: dropping one stops its subscription or service
+    // Keep every handle until spinning: dropping one stops its subscription, service or timer
     let _motors = worker.create_subscription("motors", |o: &mut Odometry, msg: Twist| o.command = (msg.linear.x, msg.angular.z))?;
     let mut services = Vec::new();
     for (index, name) in names.iter().enumerate() {
@@ -45,8 +44,12 @@ fn main() -> Result<(), RclrsError> {
             },
         )?);
     }
-    let _ticks = worker.create_subscription("proximity", move |o: &mut Odometry, _: Float32MultiArray| {
-        if o.step(tick) {
+    // Over the elapsed time rather than the period: a late callback must not lose the motion of the ticks it skipped
+    let mut last = node.get_clock().now().nsec;
+    let _timer = worker.create_timer_repeating(Duration::from_secs_f64(tick).node_time(), move |o: &mut Odometry, now: Time| {
+        let dt = (now.nsec - last) as f64 * 1e-9;
+        last = now.nsec;
+        if o.step(dt) {
             publishers.iter().enumerate().for_each(|(index, publisher)| publish(o, index, publisher));
         }
     })?;

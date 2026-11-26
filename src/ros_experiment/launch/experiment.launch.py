@@ -18,10 +18,12 @@ def _launch_setup(context, *args, **kwargs):
     actions = [argos]
     # Positions tracked by ros_odometry for the other nodes (each registers and reads them by name)
     parameters = {"ros_odometry": [{"positions": ["nest"]}]}
+    # Every node follows the simulation time, which the ARGoS loop functions publish on /clock
+    sim_time = {"use_sim_time": True}
     for i in range(n_robots):
         for package in ("ros_gossip", "ros_policy", "ros_evaluation", "ros_odometry"):
-            actions.append(Node(package=package, executable=package.removeprefix("ros_"),
-                                namespace=f"thymio_{i}", output="screen", parameters=parameters.get(package, [])))
+            actions.append(Node(package=package, executable=package.removeprefix("ros_"), namespace=f"thymio_{i}",
+                                output="screen", parameters=[sim_time, *parameters.get(package, [])]))
     # The experiment ends when ARGoS exits
     actions.append(RegisterEventHandler(OnProcessExit(target_action=argos, on_exit=[Shutdown()])))
     return actions

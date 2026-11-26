@@ -29,8 +29,9 @@
  *
  * Lockstep: each step, the controller first waits for the command answering the sensor readings it published at
  * the previous step (so the policy acts with one step of delay), then publishes the new readings. The simulation
- * thus runs as fast as the policies answer, and the policies can use the steps as their clock. The wait has no
- * timeout: without its policy, the simulation stalls.
+ * thus runs as fast as the policies answer. The policies step on sim-time timers driven by the /clock the loop
+ * functions publish after each step, so they must send exactly one command per tick. The wait has no timeout:
+ * without its policy, the simulation stalls.
  *
  * XML params (all optional):
  *   <params max_wheel_speed="10" />   wheel speed clamp [cm/s] (real Thymio tops out around 20)

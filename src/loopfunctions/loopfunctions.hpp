@@ -5,6 +5,13 @@
 #include <argos3/core/utility/datatypes/color.h>
 #include <argos3/core/utility/math/vector2.h>
 
+#include <atomic>
+#include <mutex>
+#include <thread>
+
+#include <rclcpp/rclcpp.hpp>
+#include <rosgraph_msgs/msg/clock.hpp>
+
 /**
  * Loop functions of the experiment. Provide the floor color seen by the Thymio ground sensors (floor source="loop").
  *
@@ -14,11 +21,18 @@
  * - on the left of the white band, a radial gradient centered in the nest that goes from black (at the nest border)
  *   to gray (at the left-side point farthest from the nest), so that every left-side point leads to the nest;
  * - uniform gray on the right of the white band.
+ *
+ * They also publish the simulation time on /clock (rosgraph_msgs/Clock) after every step, so that the ROS nodes run
+ * with use_sim_time follow ARGoS: their timers fire as the simulation advances, paused or faster than real time alike.
+ * The last time is also republished every 100 ms of wall time: /clock keeps no history, so a node joining while the
+ * simulation waits for it (see ros_thymio) would otherwise never get the time, and never answer.
  */
 class CExperimentLoopFunctions : public argos::CLoopFunctions
 {
     public:
         void Init(argos::TConfigurationNode& t_node) override;
+        void PostStep() override;
+        void Destroy() override;
         argos::CColor GetFloorColor(const argos::CVector2& c_position_on_plane) override;
 
     private:
@@ -30,6 +44,14 @@ class CExperimentLoopFunctions : public argos::CLoopFunctions
         argos::Real m_fNestX = -1.8;
         /* Distance from the nest center of the left-side point farthest from it (computed in Init) */
         argos::Real m_fGradientEnd = 0.0;
+
+        void PublishClock();  // the current simulation time
+
+        rclcpp::Node::SharedPtr m_pcNode;
+        rclcpp::Publisher<rosgraph_msgs::msg::Clock>::SharedPtr m_pcClockPub;
+        std::mutex m_cClockMutex;  // so that the republisher never sends an older time after a newer one
+        std::thread m_cRepublisher;
+        std::atomic<bool> m_bStop = false;
 };
 
 #endif

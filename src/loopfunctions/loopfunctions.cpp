@@ -1,7 +1,10 @@
 #include "loopfunctions.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+
+#include <argos3/core/simulator/physics_engine/physics_engine.h>
 
 using namespace argos;
 
@@ -16,6 +19,46 @@ void CExperimentLoopFunctions::Init(TConfigurationNode& t_node)
     const Real fHalfSide = m_fArenaSide / 2.0;
     const Real fDx = std::max(m_fNestX + fHalfSide, -m_fWhiteWidth / 2.0 - m_fNestX);
     m_fGradientEnd = std::sqrt(fDx * fDx + fHalfSide * fHalfSide);
+
+    // All robots live in the same process: initialize the ROS context only once (as ros_thymio does)
+    if (!rclcpp::ok())
+    {
+        rclcpp::init(0, nullptr, rclcpp::InitOptions(), rclcpp::SignalHandlerOptions::None);
+    }
+    m_pcNode = std::make_shared<rclcpp::Node>("argos_clock");
+    m_pcClockPub = m_pcNode->create_publisher<rosgraph_msgs::msg::Clock>("/clock", rclcpp::ClockQoS());
+    PublishClock();
+    m_cRepublisher = std::thread([this]
+    {
+        while (!m_bStop)
+        {
+            std::this_thread::sleep_for(std::chrono::milliseconds(100));
+            PublishClock();
+        }
+    });
+}
+
+void CExperimentLoopFunctions::PostStep()
+{
+    PublishClock();
+}
+
+void CExperimentLoopFunctions::Destroy()
+{
+    m_bStop = true;
+    m_cRepublisher.join();
+    m_pcClockPub.reset();
+    m_pcNode.reset();
+}
+
+void CExperimentLoopFunctions::PublishClock()
+{
+    // Whole nanoseconds per tick, so that the times are exact multiples of the timer periods
+    static const auto lTickNs = static_cast<int64_t>(std::llround(CPhysicsEngine::GetSimulationClockTick() * 1e9));
+    const std::lock_guard<std::mutex> cLock(m_cClockMutex);
+    rosgraph_msgs::msg::Clock cMsg;
+    cMsg.clock = rclcpp::Time(static_cast<int64_t>(GetSpace().GetSimulationClock()) * lTickNs);
+    m_pcClockPub->publish(cMsg);
 }
 
 CColor CExperimentLoopFunctions::GetFloorColor(const CVector2& c_position_on_plane)
