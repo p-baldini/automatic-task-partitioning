@@ -26,24 +26,44 @@ class State:
     ANGULAR_SPEED = 1.5                 # rad/s
     STEP_DURATION = 0.1                 # 100ms
 
-    step_counter: int                   # a value containing the steps count since the start of the simulation.
+    step_counter: int = 0               # a value containing the steps count since the start of the simulation.
     proximity: Tuple[7 * float] = None  # 7 values in [0,1]: the first 5 contain the value of the front proximity
                                         # sensors, left to right; the last 2 contains the value of the 2 rear sensors.
     ground: Tuple[2 * float] = None     # 2 values in [0,1]: left and right readings; empty until the first reading.
     motors: Tuple[2 * float] = None     # 2 values in [0,1]: left and right speeds.
     heading: Optional[Tuple[float, float]] = None  # (distance [m], angle [rad]) of the robot from the nest, the angle
-                                                   # wrt the robot facing (positive left), at odometry_step; None if
-                                                   # the nest is unknown. Kept up to date by odometry (see set_speed).
-    odometry_step: int = 0                         # step at which the heading was last updated.
+                                        # wrt the robot facing (positive left), at odometry_step; None if
+                                        # the nest is unknown. Kept up to date by odometry (see set_speed).
+    odometry_step: int = 0              # step at which the heading was last updated.
+    neighbors: List[Tuple[float, Tuple[float, float]]] = None   # (range [m], bearing [rad, positive left]) of the robots heard (range and
+                                        # bearing through the IR: only those facing the robot with their front or rear)
 
     def set_nest(self) -> None:
         """The robot is at the nest now: from here on, odometry tracks the heading (see nest)."""
         self.heading, self.odometry_step = (0.0, 0.0), self.step_counter
 
     @property
+    def robot_ahead(self) -> bool:
+        """Whether another robot is heard right ahead: what the front sensors see there is not (just) a prey."""
+        return any(r <= 0.2 and abs(b) <= math.radians(60) for r, b in self.neighbors or ())
+
+    @property
     def nest(self) -> Optional[Tuple[float, float]]:
         """The heading now: (distance [m], angle [rad]) of the robot from the nest; none if the nest is unknown."""
         return odometry(self)
+
+    @property
+    def nest_location(self) -> Optional[Tuple[float, float]]:
+        """(distance [m], bearing [rad] wrt the robot facing, positive left) of the nest; None if unknown."""
+        if self.nest is None:
+            return None
+        # The nest lies opposite to the robot as seen from the nest
+        return self.nest[0], math.atan2(math.sin(self.nest[1] + math.pi), math.cos(self.nest[1] + math.pi))
+
+    @property
+    def nest_bearing(self) -> Optional[float]:
+        """Direction [rad] of the nest wrt the robot facing (positive left); None if unknown, or if at the nest."""
+        return None if self.nest_location is None or self.nest_location[0] < 1e-3 else self.nest_location[1]
 
     @property
     def front(self) -> Tuple[float]:
@@ -73,13 +93,18 @@ class State:
     def set_heading(self, magnitude: float, angle: float) -> None:
         """Convert magnitude and direction to left and right wheel speeds and set them to the robot."""
         angle = math.atan2(math.sin(angle), math.cos(angle))  # normalize to [-pi, pi]
-        linear, angular = magnitude * max(0.0, math.cos(angle)), angle * self.INTERWHEEL_DISTANCE / 2
-        self.set_speed(linear - angular, linear + angular)
+        linear = magnitude * max(0.0, math.cos(angle)) * self.MAX_WHEEL_SPEED
+        angular = max(-self.ANGULAR_SPEED, min(self.ANGULAR_SPEED, angle)) * self.INTERWHEEL_DISTANCE / 2
+        self.set_speed((linear - angular) / self.MAX_WHEEL_SPEED , (linear + angular) / self.MAX_WHEEL_SPEED)
 
     def set_speed(self, left_velocity: float, right_velocity: float) -> None:
-        """Set left and right wheel speeds of the motors (in [-1,1]). Update the nest position accordingly."""
+        """
+        Set left and right wheel speeds of the motors (in [-1,1]; if one exceeds, both are scaled down, keeping the
+        curvature). Update the nest position accordingly.
+        """
         self.heading, self.odometry_step = odometry(self), self.step_counter
-        self.motors = [round(left_velocity, 2), round(right_velocity, 2)]
+        scale = max(1.0, abs(left_velocity), abs(right_velocity))
+        self.motors = [round(left_velocity / scale, 2), round(right_velocity / scale, 2)]
         # TODO: check very carefully that this method is called only once per computation step, otherwise it may cause errors in the odometry. Also, consider if there is a better way to manage it.
 
     def direction(self) -> Tuple[float, float]:
