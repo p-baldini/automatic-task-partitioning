@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+    <name>ros_utils</name>
+    <version>0.1.0</version>
+    <description>Rust code shared by the ROS 2 nodes of the task specialization experiment</description>
+    <maintainer email="paolo.baldini.phd@gmail.com">Paolo Baldini</maintainer>
+    <license>TODO</license>
+
+    <buildtool_depend>ament_cmake</buildtool_depend>
+
+    <export>
+        <build_type>ament_cmake</build_type>
+    </export>
+</package>
