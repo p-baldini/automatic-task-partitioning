@@ -10,6 +10,7 @@ from geometry_msgs.msg import Twist, Vector3
 from std_msgs.msg import Bool, Float32MultiArray, Float64
 from std_srvs.srv import Trigger
 
+from .fsm import FSM
 from .fsms import mutate, random_fsm
 from .state import State, Zone
 from .transitions.wide import is_wide
@@ -23,10 +24,13 @@ class Policy(Node):
         self.max_behaviors = param("max_behaviors", 5)
         self.max_transitions = param("max_transitions", 3)           # per behavior
         self.mutation_rate = param("mutation_rate", 0.2)             # probability of each change (see mutate)
-        evaluation_period = param("evaluation_period", 90.0)         # s each FSM runs before being evaluated
+        evaluation_period = param("evaluation_period", 300.0)        # s each FSM runs before being evaluated
+        grace_period = param("grace_period", 10.0)                   # s at the start of a trial that are not scored
+        self.reevaluation = param("reevaluation_probability", 0.1)   # chance to run the best again, not a mutant
+        self.discount = param("discount", 0.95)                      # the best score shrinks by this at each evaluation
+        self.bootstrap_score = param("bootstrap_score", 0.0)         # random FSMs are run until one scores this much
         seed = param("seed", -1)                                     # < 0: random
-        control_period = param("control_period", 0.1)                # s, a simulation tick (1 / ticks_per_second)
-        self.evaluation_steps = max(1, round(evaluation_period / control_period))
+        control_period = param("control_period", 0.1)                # s, must be the ARGoS tick (see below)
         self.threshold = param("obstacle_threshold", 0.1)            # proximity in [0,1]
 
         self.rng = rng = random.Random(None if seed < 0 else seed)
@@ -37,13 +41,19 @@ class Policy(Node):
             f"random FSM: {len(self.fsm.behaviors)} behaviors, {len(self.fsm.transitions)} transitions"
         )
         self.best, self.best_score = self.fsm, -math.inf  # the first evaluation always sets it
-        self.score = self.evaluated = 0.0  # score from the evaluation node: latest, and at the last evaluation
+        self.best_evaluations = 0  # evaluations averaged in best_score
+        self.reevaluating = False  # whether the running FSM is the best one, run again
+        self.bootstrapping = True  # whether no FSM scored bootstrap_score yet (see _evaluate)
+        self.score = self.evaluated = 0.0  # score from the evaluation node: latest, and at the start of the trial
+        evaluation_steps = max(1, round(evaluation_period / control_period))
+        self.grace_steps = min(evaluation_steps - 1, max(0, round(grace_period / control_period)))
+        self.trial_start = 0  # step at which the running FSM started
 
-        # Lockstep with ros_thymio: it publishes proximity and ground once per tick, then waits for the command.
-        # The policy steps once per pair of readings, so the steps are its clock. Transient local, so that neither
-        # side misses the other's last message when it joins late (it would stall the simulation).
+        # Lockstep with ros_thymio: each tick, it waits for the command answering its last readings. Run with
+        # use_sim_time, the timers follow the ARGoS clock, so the control one sends exactly that command if its period
+        # is the tick (any other period stalls the simulation). Transient local, so that neither side misses the
+        # other's last message when it joins late (it would stall the simulation too).
         lockstep = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
-        self.fresh = set()  # sensors read since the last step
         self.motors_pub = self.create_publisher(Twist, "motors", lockstep)
         self.create_subscription(Float32MultiArray, "proximity", self._on_proximity, lockstep)
         self.create_subscription(Float32MultiArray, "ground", self._on_ground, lockstep)
@@ -51,22 +61,14 @@ class Policy(Node):
         self.create_subscription(Float64, "score", self._on_score, 10)
         self.create_subscription(Vector3, "positions/nest", self._on_nest, 10)
         self.register_nest = self.create_client(Trigger, "register/nest")  # ros_odometry
+        self.create_timer(evaluation_period, self._evaluate)
+        self.create_timer(control_period, self._step)
 
     def _on_proximity(self, msg: Float32MultiArray) -> None:
         self.robot.proximity = list(msg.data)
-        self._on_reading("proximity")
 
     def _on_ground(self, msg: Float32MultiArray) -> None:
         self.robot.ground = list(msg.data)
-        self._on_reading("ground")
-
-    def _on_reading(self, sensor: str) -> None:
-        self.fresh.add(sensor)
-        if len(self.fresh) == 2:
-            self.fresh.clear()
-            if self.robot.step_counter > 0 and self.robot.step_counter % self.evaluation_steps == 0:
-                self._evaluate()
-            self._step()
 
     def _on_robot_ahead(self, msg: Bool) -> None:
         self.robot.robot_ahead = msg.data
@@ -78,6 +80,8 @@ class Policy(Node):
         self.score = msg.data
 
     def _step(self) -> None:
+        if self.robot.step_counter - self.trial_start == self.grace_steps:
+            self.evaluated = self.score  # the score counts from here: the start is still the previous FSM's doing
         previous = self.fsm.state
         self.fsm.step()
         if is_wide(self.robot.front, self.threshold):  # never push against walls: odometry would count it as motion
@@ -98,15 +102,39 @@ class Policy(Node):
         self.motors_pub.publish(cmd)
 
     def _evaluate(self) -> None:
-        """Score the running FSM, keep it if the best so far, then run a mutant of the best."""
-        score, self.evaluated = self.score - self.evaluated, self.score
-        if score >= self.best_score:
-            self.best, self.best_score = self.fsm, score
-        self.get_logger().info(f"FSM score {score:.3f} (best {self.best_score:.3f})")
-        self.fsm = mutate(self.best, self.robot, self.max_behaviors, self.max_transitions, self.mutation_rate, self.rng)
-        self.fsm.state.reset() # the FSM resets only the states it enters
+        """
+        Score the running FSM and keep it if the best so far, then run a mutant of the best (or, rarely, the best
+        again); until an FSM scores `bootstrap_score`, run a new random FSM instead (mutants of FSMs that never
+        complete the task hardly ever lead to one that does). The best score is discounted at each evaluation, so that
+        an old lucky score does not last forever; a re-evaluation of the best is averaged into its score, so that a
+        single unlucky run does not discard it.
+        """
+        score = self.score - self.evaluated
+        self.get_logger().info(f"step {self.robot.step_counter}: FSM score {score:.3f} (best {self.best_score:.3f})")
+        if math.isfinite(self.best_score):
+            self.best_score -= (1 - self.discount) * abs(self.best_score)  # lower it, whatever its sign
+        if self.reevaluating:
+            self.best_evaluations += 1
+            self.best_score += (score - self.best_score) / self.best_evaluations  # running mean
+        elif score >= self.best_score:
+            self.best, self.best_score, self.best_evaluations = self.fsm, score, 1
+        self.bootstrapping = self.bootstrapping and score < self.bootstrap_score
+        self.reevaluating = not self.bootstrapping and self.rng.random() < self.reevaluation
+        if self.reevaluating:
+            self.fsm = FSM(self.best.behaviors, self.best.transitions)  # the best again, from its initial state
+        elif self.bootstrapping:
+            self.fsm = random_fsm(self.robot, self.max_behaviors, self.max_transitions, self.rng)
+        else:
+            self.fsm = mutate(self.best, self.robot, self.max_behaviors, self.max_transitions, self.mutation_rate,
+                              self.rng)
+        self.fsm.state.reset()  # the FSM resets only the states it enters
+        for transition in self.fsm.transitions:
+            transition.reset()  # e.g., timers restart with the trial
+        self.evaluated = self.score
+        self.trial_start = self.robot.step_counter
+        kind = "re-evaluating the best" if self.reevaluating else "random" if self.bootstrapping else "mutant"
         self.get_logger().info(
-            f"mutant FSM: {len(self.fsm.behaviors)} behaviors, {len(self.fsm.transitions)} transitions"
+            f"{kind} FSM: {len(self.fsm.behaviors)} behaviors, {len(self.fsm.transitions)} transitions"
         )
 
     def _log_switch(self, previous) -> None:
