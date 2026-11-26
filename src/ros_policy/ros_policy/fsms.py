@@ -4,10 +4,10 @@ import itertools
 import math
 import random
 
-from .behaviors import Avoidance, Behavior, Bypass, Exploration, Leave, Thigmotaxis, Transport
+from .behaviors import Behavior, Bypass, Exploration, Thigmotaxis, Transport
 from .fsm import FSM
 from .state import State, Zone
-from .transitions import Ground, Obstacle, Prey, Timed, Transition, Wall
+from .transitions import Done, Ground, Obstacle, Prey, Timed, Transition, Wall
 
 # Same defaults as the node in __main__.py
 PERIOD = 0.1  # s, control period
@@ -17,12 +17,10 @@ steps = lambda seconds: max(1, round(seconds / PERIOD))
 
 def _behavior(r: State, rng: random.Random) -> Behavior:
     return rng.choice([
-        lambda: Exploration(r, steps(5.0)),
+        lambda: Exploration(r, steps(2.5), 0.5),
         lambda: Thigmotaxis(r, steps(1.5), climb=rng.random() < 0.5),
-        lambda: Avoidance(r),
-        lambda: Transport(r),
+        lambda: Transport(r, lambda: r.nest_location),
         lambda: Bypass(r, PERIOD, math.radians(75.0), 0.08),
-        lambda: Leave(r, PERIOD, 1.0, 0.08, 1.5),
     ])()
 
 
@@ -37,6 +35,7 @@ def _transition(r: State, rng: random.Random) -> Transition:
         lambda: Ground(r, rng.choice(list(Zone)).value),
         lambda: ~Ground(r, rng.choice(list(Zone)).value),
         lambda: Timed(r, steps(3.0)),
+        lambda: Done(),
     ])()
 
 
@@ -65,9 +64,14 @@ def random_fsm(robot: State, max_behaviors: int, max_transitions: int, rng: rand
 
 def mutate(fsm: FSM, robot: State, max_behaviors: int, max_transitions: int, p: float,
            rng: random.Random = random) -> FSM:
-    """A changed copy of `fsm` (left untouched). With probability `p` each: a behavior is removed (with its
-    transitions in and out) or substituted, equally likely; a transition's condition is substituted, else it is removed; and, repeatedly
-    while under the limits, a behavior is added, a transition is added out of each behavior."""
+    """
+    A changed copy of `fsm` (left untouched).
+
+    With probability `p` each: a behavior is removed (with its transitions in and out) or substituted. A new behavior
+    can also be added, up to the maximum limit.
+    Transitions can be removed, replaced, or recombined. Furthermore, two transitions out of a behavior can be swapped
+    in order - this changes the precedence of the transition.
+    """
     child = copy.deepcopy(fsm, {id(robot): robot})  # the copy reads the same robot state
 
     # decide whether to keep a behavior or change it; if decided to change, the possibilities are remove or substitute
@@ -98,5 +102,12 @@ def mutate(fsm: FSM, robot: State, max_behaviors: int, max_transitions: int, p: 
         return [_link(_transition(robot, rng), origin, rng.choice(targets)) for _ in added]
 
     transitions = kept_t + [t for origin in behaviors for t in additions(origin)]
+
+    # swap the order of two transitions out of a behavior with probability p
+    for origin in behaviors:
+        out = [i for i, t in enumerate(transitions) if t.origin is origin]
+        if len(out) >= 2 and rng.random() < p:
+            i, j = rng.sample(out, 2)
+            transitions[i], transitions[j] = transitions[j], transitions[i]
 
     return FSM(behaviors, transitions)
