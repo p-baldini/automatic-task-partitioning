@@ -4,9 +4,10 @@ import random
 import rclpy
 
 from rclpy.node import Node
-from rclpy.qos import DurabilityPolicy, QoSProfile
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.signals import SignalHandlerOptions
 from geometry_msgs.msg import Twist, Vector3
+from rosgraph_msgs.msg import Clock
 from std_msgs.msg import Bool, Float32MultiArray, Float64
 from std_srvs.srv import Trigger
 
@@ -30,7 +31,7 @@ class Policy(Node):
         self.discount = param("discount", 0.95)                      # the best score shrinks by this at each evaluation
         self.bootstrap_score = param("bootstrap_score", 0.0)         # random FSMs are run until one scores this much
         seed = param("seed", -1)                                     # < 0: random
-        control_period = param("control_period", 0.1)                # s, must be the ARGoS tick (see below)
+        control_period = param("control_period", 0.1)                # s, the ARGoS tick (1 / ticks_per_second)
         self.threshold = param("obstacle_threshold", 0.1)            # proximity in [0,1]
 
         self.rng = rng = random.Random(None if seed < 0 else seed)
@@ -49,11 +50,13 @@ class Policy(Node):
         self.grace_steps = min(evaluation_steps - 1, max(0, round(grace_period / control_period)))
         self.trial_start = 0  # step at which the running FSM started
 
-        # Lockstep with ros_thymio: each tick, it waits for the command answering its last readings. Run with
-        # use_sim_time, the timers follow the ARGoS clock, so the control one sends exactly that command if its period
-        # is the tick (any other period stalls the simulation). Transient local, so that neither side misses the
-        # other's last message when it joins late (it would stall the simulation too).
+        # Lockstep with ros_thymio: each tick, it waits for the command answering its last readings. The policy steps
+        # once per tick of the ARGoS clock (/clock, published after each tick): as soon as a new time arrives, rather
+        # than on a timer, since a sim-time timer wakes only at the next /clock message (the loop functions republish
+        # it every 100 ms of wall time), which would hold the simulation at about real time. Transient local, so that
+        # neither side misses the other's last message when it joins late (it would stall the simulation).
         lockstep = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.tick = None  # time [ns] of the last tick stepped, to skip the republished ones
         self.motors_pub = self.create_publisher(Twist, "motors", lockstep)
         self.create_subscription(Float32MultiArray, "proximity", self._on_proximity, lockstep)
         self.create_subscription(Float32MultiArray, "ground", self._on_ground, lockstep)
@@ -61,8 +64,14 @@ class Policy(Node):
         self.create_subscription(Float64, "score", self._on_score, 10)
         self.create_subscription(Vector3, "positions/nest", self._on_nest, 10)
         self.register_nest = self.create_client(Trigger, "register/nest")  # ros_odometry
+        self.create_subscription(Clock, "/clock", self._on_clock, QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT))
         self.create_timer(evaluation_period, self._evaluate)
-        self.create_timer(control_period, self._step)
+
+    def _on_clock(self, msg: Clock) -> None:
+        tick = msg.clock.sec * 1_000_000_000 + msg.clock.nanosec
+        if self.tick is None or tick > self.tick:
+            self.tick = tick
+            self._step()
 
     def _on_proximity(self, msg: Float32MultiArray) -> None:
         self.robot.proximity = list(msg.data)

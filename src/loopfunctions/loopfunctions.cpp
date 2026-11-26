@@ -27,20 +27,20 @@ void CExperimentLoopFunctions::Init(TConfigurationNode& t_node)
     }
     m_pcNode = std::make_shared<rclcpp::Node>("argos_clock");
     m_pcClockPub = m_pcNode->create_publisher<rosgraph_msgs::msg::Clock>("/clock", rclcpp::ClockQoS());
-    PublishClock();
+    PublishClock(true);
     m_cRepublisher = std::thread([this]
     {
         while (!m_bStop)
         {
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
-            PublishClock();
+            PublishClock(false);
         }
     });
 }
 
 void CExperimentLoopFunctions::PostStep()
 {
-    PublishClock();
+    PublishClock(true);
 }
 
 void CExperimentLoopFunctions::Destroy()
@@ -51,14 +51,16 @@ void CExperimentLoopFunctions::Destroy()
     m_pcNode.reset();
 }
 
-void CExperimentLoopFunctions::PublishClock()
+void CExperimentLoopFunctions::PublishClock(bool b_update)
 {
     // Whole nanoseconds per tick, so that the times are exact multiples of the timer periods
     static const auto lTickNs = static_cast<int64_t>(std::llround(CPhysicsEngine::GetSimulationClockTick() * 1e9));
     const std::lock_guard<std::mutex> cLock(m_cClockMutex);
-    rosgraph_msgs::msg::Clock cMsg;
-    cMsg.clock = rclcpp::Time(static_cast<int64_t>(GetSpace().GetSimulationClock()) * lTickNs);
-    m_pcClockPub->publish(cMsg);
+    if (b_update)
+    {
+        m_cClock.clock = rclcpp::Time(static_cast<int64_t>(GetSpace().GetSimulationClock()) * lTickNs);
+    }
+    m_pcClockPub->publish(m_cClock);
 }
 
 CColor CExperimentLoopFunctions::GetFloorColor(const CVector2& c_position_on_plane)

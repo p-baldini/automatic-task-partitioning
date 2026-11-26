@@ -25,7 +25,9 @@
  * They also publish the simulation time on /clock (rosgraph_msgs/Clock) after every step, so that the ROS nodes run
  * with use_sim_time follow ARGoS: their timers fire as the simulation advances, paused or faster than real time alike.
  * The last time is also republished every 100 ms of wall time: /clock keeps no history, so a node joining while the
- * simulation waits for it (see ros_thymio) would otherwise never get the time, and never answer.
+ * simulation waits for it (see ros_thymio) would otherwise never get the time, and never answer. The time republished
+ * is the last one published after a step, not the current simulation clock: ARGoS advances that at the start of a
+ * step, so mid-step (e.g., while a controller waits for its command) it would announce a step not yet done.
  */
 class CExperimentLoopFunctions : public argos::CLoopFunctions
 {
@@ -45,10 +47,11 @@ class CExperimentLoopFunctions : public argos::CLoopFunctions
         /* Distance from the nest center of the left-side point farthest from it (computed in Init) */
         argos::Real m_fGradientEnd = 0.0;
 
-        void PublishClock();  // the current simulation time
+        void PublishClock(bool b_update);  // the simulation time: the current one if b_update, else the last published
 
         rclcpp::Node::SharedPtr m_pcNode;
         rclcpp::Publisher<rosgraph_msgs::msg::Clock>::SharedPtr m_pcClockPub;
+        rosgraph_msgs::msg::Clock m_cClock;  // the last time published
         std::mutex m_cClockMutex;  // so that the republisher never sends an older time after a newer one
         std::thread m_cRepublisher;
         std::atomic<bool> m_bStop = false;
