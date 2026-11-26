@@ -1,4 +1,4 @@
-"""Launches ARGoS plus the gossip, policy and evaluation nodes of every robot.
+"""Launches ARGoS plus the gossip, policy, evaluation and odometry nodes of every robot.
 
 Usage: ros2 launch ros_experiment experiment.launch.py [n_robots:=10] [arena:=/path/to/arena.argos]
 The number of robots must match the quantity of Thymios in the arena file (namespaces are thymio_0 ... thymio_N-1).
@@ -16,10 +16,12 @@ def _launch_setup(context, *args, **kwargs):
     n_robots = int(LaunchConfiguration("n_robots").perform(context))
     argos = ExecuteProcess(cmd=["argos3", "-c", LaunchConfiguration("arena")], output="screen")
     actions = [argos]
+    # Positions tracked by ros_odometry for the other nodes (each registers and reads them by name)
+    parameters = {"ros_odometry": [{"positions": ["nest"]}]}
     for i in range(n_robots):
-        for package in ("ros_gossip", "ros_policy", "ros_evaluation"):
+        for package in ("ros_gossip", "ros_policy", "ros_evaluation", "ros_odometry"):
             actions.append(Node(package=package, executable=package.removeprefix("ros_"),
-                                namespace=f"thymio_{i}", output="screen"))
+                                namespace=f"thymio_{i}", output="screen", parameters=parameters.get(package, [])))
     # The experiment ends when ARGoS exits
     actions.append(RegisterEventHandler(OnProcessExit(target_action=argos, on_exit=[Shutdown()])))
     return actions

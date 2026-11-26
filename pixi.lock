@@ -1,17 +1,7 @@
 version: 7
 platforms:
 - name: linux-64
-  virtual-packages:
-  - __unix=0
-  - __linux=4.18
-  - __glibc=2.28
-  - __archspec=0=x86_64
-- name: osx-arm64-macos-14-0
-  subdir: osx-arm64
-  virtual-packages:
-  - __osx=14.0
-  - __unix=0
-  - __archspec=0=m1
+- name: osx-arm64
 environments:
   default:
     channels:
@@ -151,6 +141,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/linux-64/qt6-main-6.12.0-pl5321hcf69127_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/readline-8.3-hd6e31c0_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/rhash-1.4.6-hb03c661_2.conda
+      - conda: https://conda.anaconda.org/conda-forge/linux-64/rust-1.100.0-h4b5dc2e_0.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/spdlog-1.17.0-hb6aa676_2.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/tinyxml2-11.0.0-hee9eb32_1.conda
       - conda: https://conda.anaconda.org/conda-forge/linux-64/tk-8.6.13-noxft_h1df4ec4_4.conda
@@ -255,6 +246,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/rosdistro-1.1.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/rospkg-1.6.3-pyh5ded981_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/rust-std-x86_64-unknown-linux-gnu-1.100.0-h480d76f_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/setuptools-84.2.1-pyhe730653_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/sysroot_linux-64-2.28-h4ee821c_9.conda
@@ -263,6 +255,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/zipp-4.1.2-pyh5ded981_0.conda
       - conda: https://conda.anaconda.org/pbaldini/linux-64/argos3-3.0.0.0.beta59-gui_ha35fb5c_7.conda
+      - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros-jazzy-example-interfaces-0.12.1-hb0f4dca_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros-jazzy-geometry-msgs-5.3.8-hb0f4dca_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros-jazzy-launch-ros-0.26.13-hb0f4dca_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros-jazzy-ros-core-0.11.0-hb0f4dca_27.conda
@@ -270,6 +263,7 @@ environments:
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros-jazzy-ros2pkg-0.32.13-hb0f4dca_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros-jazzy-ros2run-0.32.13-hb0f4dca_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros-jazzy-std-msgs-5.3.8-hb0f4dca_27.conda
+      - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros-jazzy-test-msgs-2.0.4-hb0f4dca_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-action-msgs-2.0.4-np2py314h53a0733_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-actionlib-msgs-5.3.8-np2py314h53a0733_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-ament-cmake-2.5.6-np2py314h53a0733_27.conda
@@ -324,6 +318,7 @@ environments:
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-diagnostic-msgs-5.3.8-np2py314h53a0733_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-distro-mutex-0.20.0-jazzy_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-domain-coordinator-0.12.2-np2py314h53a0733_27.conda
+      - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-example-interfaces-0.12.1-np2py314h53a0733_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-fastcdr-2.2.8-np2py314h53a0733_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-fastrtps-2.14.7-np2py314h0ed7e73_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-fastrtps-cmake-module-3.6.4-np2py314h53a0733_27.conda
@@ -430,6 +425,7 @@ environments:
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-std-msgs-5.3.8-np2py314h53a0733_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-std-srvs-5.3.8-np2py314h53a0733_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-stereo-msgs-5.3.8-np2py314h53a0733_27.conda
+      - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-test-msgs-2.0.4-np2py314h53a0733_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-tinyxml2-vendor-0.9.2-np2py314hc703c99_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-tracetools-8.2.6-np2py314h53a0733_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-trajectory-msgs-5.3.8-np2py314h53a0733_27.conda
@@ -437,7 +433,7 @@ environments:
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-uncrustify-vendor-3.0.1-np2py314h53a0733_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-unique-identifier-msgs-2.5.1-np2py314h53a0733_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-visualization-msgs-5.3.8-np2py314h53a0733_27.conda
-      osx-arm64-macos-14-0:
+      osx-arm64:
       - conda: https://conda.anaconda.org/conda-forge/noarch/_python_abi3_support-1.0-hd8ed1ab_3.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/argcomplete-3.7.2-pyhcf101f3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/ca-certificates-2026.10.23-hbd8a1cb_0.conda
@@ -509,6 +505,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/python_abi-3.14-9_cp314.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/rosdistro-1.1.0-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/rospkg-1.6.3-pyh5ded981_0.conda
+      - conda: https://conda.anaconda.org/conda-forge/noarch/rust-std-aarch64-apple-darwin-1.100.0-h4899003_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/setuptools-84.2.1-pyhe730653_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/snowballstemmer-3.1.1-pyhd8ed1ab_0.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/tomli-2.5.0-pyh5ded981_0.conda
@@ -635,6 +632,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/qt6-main-6.12.0-pl5321hf0f7225_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/readline-8.3-h8b90a29_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/rhash-1.4.6-h84a0fba_2.conda
+      - conda: https://conda.anaconda.org/conda-forge/osx-arm64/rust-1.100.0-hfca65a3_0.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/sigtool-codesign-0.1.3-h98dc951_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/spdlog-1.17.0-h760df91_2.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/tapi-1600.0.11.8-hb561403_4.conda
@@ -645,6 +643,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/yaml-cpp-0.8.0-h784d473_1.conda
       - conda: https://conda.anaconda.org/conda-forge/osx-arm64/zstd-1.5.7-hf451053_7.conda
       - conda: https://conda.anaconda.org/pbaldini/osx-arm64/argos3-3.0.0.0.beta59-gui_hd72abfb_7.conda
+      - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros-jazzy-example-interfaces-0.12.1-h60d57d3_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros-jazzy-geometry-msgs-5.3.8-h60d57d3_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros-jazzy-launch-ros-0.26.13-h60d57d3_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros-jazzy-ros-core-0.11.0-h60d57d3_27.conda
@@ -652,6 +651,7 @@ environments:
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros-jazzy-ros2pkg-0.32.13-h60d57d3_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros-jazzy-ros2run-0.32.13-h60d57d3_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros-jazzy-std-msgs-5.3.8-h60d57d3_27.conda
+      - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros-jazzy-test-msgs-2.0.4-h60d57d3_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-action-msgs-2.0.4-np2py314h40712d6_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-actionlib-msgs-5.3.8-np2py314h40712d6_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-ament-cmake-2.5.6-np2py314h40712d6_27.conda
@@ -706,6 +706,7 @@ environments:
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-diagnostic-msgs-5.3.8-np2py314h40712d6_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-distro-mutex-0.20.0-jazzy_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-domain-coordinator-0.12.2-np2py314h40712d6_27.conda
+      - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-example-interfaces-0.12.1-np2py314h40712d6_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-fastcdr-2.2.8-np2py314h40712d6_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-fastrtps-2.14.7-np2py314h0da4c7b_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-fastrtps-cmake-module-3.6.4-np2py314h40712d6_27.conda
@@ -812,6 +813,7 @@ environments:
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-std-msgs-5.3.8-np2py314h40712d6_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-std-srvs-5.3.8-np2py314h40712d6_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-stereo-msgs-5.3.8-np2py314h40712d6_27.conda
+      - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-test-msgs-2.0.4-np2py314h40712d6_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-tinyxml2-vendor-0.9.2-np2py314h931168a_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-tracetools-8.2.6-np2py314h40712d6_27.conda
       - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-trajectory-msgs-5.3.8-np2py314h40712d6_27.conda
@@ -2829,6 +2831,23 @@ packages:
     - rhash >=1.4.6,<2.0a0
   size: 194994
   timestamp: 1786731436520
+- conda: https://conda.anaconda.org/conda-forge/linux-64/rust-1.100.0-h4b5dc2e_0.conda
+  sha256: f8cec49d4932b1a87d6442230c0a1963232f3e7738556fb2ef1dd40582e4abc2
+  md5: 6f16651056f7e543561e7f4630cd54d0
+  depends:
+  - rust-std-x86_64-unknown-linux-gnu ==1.100.0 h480d76f_0
+  - gcc_impl_linux-64
+  - sysroot_linux-64 >=2.17
+  - __glibc >=2.17,<3.0.a0
+  - libgcc >=15
+  - libzlib >=1.3.2,<2.0a0
+  license: MIT
+  license_family: MIT
+  run_exports:
+    strong_constrains:
+    - __glibc >=2.17
+  size: 204257063
+  timestamp: 1794561104214
 - conda: https://conda.anaconda.org/conda-forge/linux-64/spdlog-1.17.0-hb6aa676_2.conda
   sha256: 5fca627690d56c6f87a9dabafceee54cb75d7da392309bb080333948c048365a
   md5: 5e32ceeb7b9514ce4730565052829dbd
@@ -4145,6 +4164,30 @@ packages:
   run_exports: {}
   size: 32914
   timestamp: 1789833266234
+- conda: https://conda.anaconda.org/conda-forge/noarch/rust-std-aarch64-apple-darwin-1.100.0-h4899003_0.conda
+  sha256: c6a08926d3e97b8dd05980d1ea2883b6c41603acc5e1d5c8c33d63125d9186ae
+  md5: 269de2a51f434027f60a6977a5b3228c
+  depends:
+  - __unix
+  constrains:
+  - rust >=1.100.0,<1.100.1.0a0
+  license: MIT
+  license_family: MIT
+  run_exports: {}
+  size: 40230290
+  timestamp: 1794561101847
+- conda: https://conda.anaconda.org/conda-forge/noarch/rust-std-x86_64-unknown-linux-gnu-1.100.0-h480d76f_0.conda
+  sha256: 564849e9cda7ac6f7387b688c70f2d28b03eaf0df5e2ecb81b711c3b6e2234d5
+  md5: eb59dd1e04965f537f69d05e6ba20360
+  depends:
+  - __unix
+  constrains:
+  - rust >=1.100.0,<1.100.1.0a0
+  license: MIT
+  license_family: MIT
+  run_exports: {}
+  size: 41116850
+  timestamp: 1794561104214
 - conda: https://conda.anaconda.org/conda-forge/noarch/setuptools-84.2.1-pyhe730653_0.conda
   sha256: 17add609d1a31c874e39a03935072be59bcafb06d42383eceabea746d12e6025
   md5: d41f95b8f1553165b2cc2f37162dac9c
@@ -5968,6 +6011,16 @@ packages:
     - rhash >=1.4.6,<2.0a0
   size: 185483
   timestamp: 1786732022220
+- conda: https://conda.anaconda.org/conda-forge/osx-arm64/rust-1.100.0-hfca65a3_0.conda
+  sha256: 2ac34c64b08af8e37513bfd14c777cb428192be3a62f01b523e1f22c46178376
+  md5: 885dd0de56ba75c8a5e38781801dc74c
+  depends:
+  - rust-std-aarch64-apple-darwin ==1.100.0 h4899003_0
+  license: MIT
+  license_family: MIT
+  run_exports: {}
+  size: 124401742
+  timestamp: 1794561101847
 - conda: https://conda.anaconda.org/conda-forge/osx-arm64/sigtool-codesign-0.1.3-h98dc951_1.conda
   sha256: 7efd6d7d18bf9cc5788bfe1c1e1620d9dbbe00a81c646814929a82ff31944cf3
   md5: a322c0a0d3b5be99ee11f9ccec99b60e
@@ -6119,6 +6172,14 @@ packages:
   license: MIT
   size: 4444956
   timestamp: 1793985598197
+- conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros-jazzy-example-interfaces-0.12.1-hb0f4dca_27.conda
+  sha256: 58bdc8338cb9c8804be0a5401c3e3772d2400a42777871298e7d9b565c63a983
+  md5: 4b079598125ae7c099ec063968d5c7e4
+  depends:
+  - ros2-example-interfaces ==0.12.1
+  - ros2-distro-mutex 0.20.* jazzy_*
+  size: 2102
+  timestamp: 1792674287492
 - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros-jazzy-geometry-msgs-5.3.8-hb0f4dca_27.conda
   sha256: ae3098f13f7dd35d542966370595836aa479322abb98166ac8c6d5470c50e931
   md5: 4ff35a90057765f6f259989f28067594
@@ -6175,6 +6236,14 @@ packages:
   - ros2-distro-mutex 0.20.* jazzy_*
   size: 2053
   timestamp: 1792675153345
+- conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros-jazzy-test-msgs-2.0.4-hb0f4dca_27.conda
+  sha256: ad8068483e07d2b21927a932d7afc5f5269eebef8990482068910b1b6da8a7dd
+  md5: e65d3a2028211263d006c88962502294
+  depends:
+  - ros2-test-msgs ==2.0.4
+  - ros2-distro-mutex 0.20.* jazzy_*
+  size: 2055
+  timestamp: 1792674405857
 - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-action-msgs-2.0.4-np2py314h53a0733_27.conda
   sha256: 18a0db953b8127f45aed73ca4737bc78af21309000ce1f30ba957225a7e9ca9b
   md5: 969b7c238e4b7bbc8878401828f3a7ce
@@ -7163,6 +7232,23 @@ packages:
   license: Apache-2.0
   size: 21174
   timestamp: 1792669192933
+- conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-example-interfaces-0.12.1-np2py314h53a0733_27.conda
+  sha256: 89c42fd2b741324090be1a20cd3a7b88f5e0717b68d4b64cb4a22d9169035a50
+  md5: d0f99bdd632d9a199a7a46cabb1a5fe9
+  depends:
+  - python
+  - ros2-distro-mutex 0.20.* jazzy_*
+  - ros2-ros-workspace
+  - ros2-rosidl-default-runtime
+  - libgcc >=15
+  - __glibc >=2.28,<3.0.a0
+  - libstdcxx >=15
+  - ros2-distro-mutex >=0.20.0,<0.21.0a0
+  - python_abi 3.14.* *_cp314
+  - numpy >=1.25,<3
+  license: Apache-2.0
+  size: 555356
+  timestamp: 1792673665291
 - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-fastcdr-2.2.8-np2py314h53a0733_27.conda
   sha256: 356975161351b08ea560ad2265095d40b60b5817f9f1d1ba6389977a04afa81c
   md5: a9b4da48efda58605c0bafc6077668d8
@@ -9420,6 +9506,24 @@ packages:
   license: Apache-2.0
   size: 87388
   timestamp: 1792676456778
+- conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-test-msgs-2.0.4-np2py314h53a0733_27.conda
+  sha256: bcdae14974afa7bfd2ffb52e26c3191a8cc2eb14c00a24f943788ba223097255
+  md5: 0467cd66f9404239dd3a20c64f4da6e4
+  depends:
+  - python
+  - ros2-builtin-interfaces
+  - ros2-distro-mutex 0.20.* jazzy_*
+  - ros2-ros-workspace
+  - ros2-rosidl-default-runtime
+  - libstdcxx >=15
+  - libgcc >=15
+  - __glibc >=2.28,<3.0.a0
+  - numpy >=1.25,<3
+  - python_abi 3.14.* *_cp314
+  - ros2-distro-mutex >=0.20.0,<0.21.0a0
+  license: Apache-2.0
+  size: 926776
+  timestamp: 1792673493937
 - conda: https://conda.anaconda.org/robostack-jazzy/linux-64/ros2-tinyxml2-vendor-0.9.2-np2py314hc703c99_27.conda
   sha256: 8435197edc48bc5e4d6d1f3f897de6a955f3d8b17394ac3ebf2681490e844df0
   md5: c021c1bc798b755ab9a67f532a2724eb
@@ -9550,6 +9654,14 @@ packages:
   license: Apache-2.0
   size: 386843
   timestamp: 1792676426683
+- conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros-jazzy-example-interfaces-0.12.1-h60d57d3_27.conda
+  sha256: 75b39f449c5ceb31a6d5d7516474fa7433e824de7d437a029ccfec0cbf5a0345
+  md5: f33a1a1418ce5fbcc9a622c12725d9d9
+  depends:
+  - ros2-example-interfaces ==0.12.1
+  - ros2-distro-mutex 0.20.* jazzy_*
+  size: 2077
+  timestamp: 1792677957146
 - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros-jazzy-geometry-msgs-5.3.8-h60d57d3_27.conda
   sha256: 5df4b7802d4571c1723625ea738c5cbda4d20598e3bc20016bbe1cf6de5d99c4
   md5: 9e9e1b593a0f0ad7e030d0ac4fd33ad3
@@ -9606,6 +9718,14 @@ packages:
   - ros2-distro-mutex 0.20.* jazzy_*
   size: 2043
   timestamp: 1792679454924
+- conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros-jazzy-test-msgs-2.0.4-h60d57d3_27.conda
+  sha256: 53b725bc0c6b622773207e3bdb6139c80bcf2d3e732de49ddeba1e59e92cd849
+  md5: 60aa1fe4d787b42d7fec2af121e068c8
+  depends:
+  - ros2-test-msgs ==2.0.4
+  - ros2-distro-mutex 0.20.* jazzy_*
+  size: 2045
+  timestamp: 1792678191878
 - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-action-msgs-2.0.4-np2py314h40712d6_27.conda
   sha256: 7eeff5a0a982e6e515eae79b18075488b6232d9df95a45dc47220a720e740d73
   md5: 5d2b3bc131fa6240edfa36a3d9d6a4c3
@@ -10542,6 +10662,22 @@ packages:
   license: Apache-2.0
   size: 22816
   timestamp: 1792669662369
+- conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-example-interfaces-0.12.1-np2py314h40712d6_27.conda
+  sha256: 96d6f088362f6ce67b963f08b4ea570539b2d473d91d83975106c4baa61b674a
+  md5: ee38015f77ae78c9ef76835035b10a08
+  depends:
+  - python
+  - ros2-distro-mutex 0.20.* jazzy_*
+  - ros2-ros-workspace
+  - ros2-rosidl-default-runtime
+  - libcxx >=21
+  - __osx >=14.0
+  - ros2-distro-mutex >=0.20.0,<0.21.0a0
+  - numpy >=1.25,<3
+  - python_abi 3.14.* *_cp314
+  license: Apache-2.0
+  size: 463303
+  timestamp: 1792676655632
 - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-fastcdr-2.2.8-np2py314h40712d6_27.conda
   sha256: ee322228cd142ba17661757c0d69b2797a849c040a32e9d093814a4d80e07aa9
   md5: 764d0cbf2992140d76c0767b2565adcf
@@ -12694,6 +12830,23 @@ packages:
   license: Apache-2.0
   size: 85481
   timestamp: 1792682803885
+- conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-test-msgs-2.0.4-np2py314h40712d6_27.conda
+  sha256: 31fb2228ccf959bb656fe23553ff9526e5299bda87052e7dbfd977ce062a1c91
+  md5: 45232d5c93072a122303fa13f7f11406
+  depends:
+  - python
+  - ros2-builtin-interfaces
+  - ros2-distro-mutex 0.20.* jazzy_*
+  - ros2-ros-workspace
+  - ros2-rosidl-default-runtime
+  - __osx >=14.0
+  - libcxx >=21
+  - ros2-distro-mutex >=0.20.0,<0.21.0a0
+  - python_abi 3.14.* *_cp314
+  - numpy >=1.25,<3
+  license: Apache-2.0
+  size: 747653
+  timestamp: 1792676417378
 - conda: https://conda.anaconda.org/robostack-jazzy/osx-arm64/ros2-tinyxml2-vendor-0.9.2-np2py314h931168a_27.conda
   sha256: faa710934ead36dd3e1fb8ff4bd989dc0999c9eecfb931e4341feade0a23ad10
   md5: 3787cc1dd64cfc2a1ca334cfc598b91b
