@@ -81,7 +81,7 @@ void CRosThymio::Init(TConfigurationNode& t_node)
         m_cCmdVel = *pc_msg;
         m_bCmdReceived = true;
     };
-    m_pcCmdVelSub = m_pcNode->create_subscription<geometry_msgs::msg::Twist>("motors", 10, cCmdVelCallback);
+    m_pcCmdVelSub = m_pcNode->create_subscription<geometry_msgs::msg::Twist>("motors", cQoS, cCmdVelCallback);
     m_pcExecutor = std::make_unique<rclcpp::executors::SingleThreadedExecutor>();
     m_pcExecutor->add_node(m_pcNode);
 }

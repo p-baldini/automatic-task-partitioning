@@ -4,6 +4,7 @@ import random
 import rclpy
 
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.signals import SignalHandlerOptions
 from geometry_msgs.msg import Twist, Vector3
 from std_msgs.msg import Bool, Float32MultiArray, Float64
@@ -24,7 +25,8 @@ class Policy(Node):
         self.mutation_rate = param("mutation_rate", 0.2)             # probability of each change (see mutate)
         evaluation_period = param("evaluation_period", 90.0)         # s each FSM runs before being evaluated
         seed = param("seed", -1)                                     # < 0: random
-        control_period = param("control_period", 0.1)                # s
+        control_period = param("control_period", 0.1)                # s, a simulation tick (1 / ticks_per_second)
+        self.evaluation_steps = max(1, round(evaluation_period / control_period))
         self.threshold = param("obstacle_threshold", 0.1)            # proximity in [0,1]
 
         self.rng = rng = random.Random(None if seed < 0 else seed)
@@ -37,21 +39,34 @@ class Policy(Node):
         self.best, self.best_score = self.fsm, -math.inf  # the first evaluation always sets it
         self.score = self.evaluated = 0.0  # score from the evaluation node: latest, and at the last evaluation
 
-        self.motors_pub = self.create_publisher(Twist, "motors", 10)
-        self.create_subscription(Float32MultiArray, "proximity", self._on_proximity, 10)
-        self.create_subscription(Float32MultiArray, "ground", self._on_ground, 10)
+        # Lockstep with ros_thymio: it publishes proximity and ground once per tick, then waits for the command.
+        # The policy steps once per pair of readings, so the steps are its clock. Transient local, so that neither
+        # side misses the other's last message when it joins late (it would stall the simulation).
+        lockstep = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.fresh = set()  # sensors read since the last step
+        self.motors_pub = self.create_publisher(Twist, "motors", lockstep)
+        self.create_subscription(Float32MultiArray, "proximity", self._on_proximity, lockstep)
+        self.create_subscription(Float32MultiArray, "ground", self._on_ground, lockstep)
         self.create_subscription(Bool, "robot_ahead", self._on_robot_ahead, 10)
         self.create_subscription(Float64, "score", self._on_score, 10)
         self.create_subscription(Vector3, "positions/nest", self._on_nest, 10)
         self.register_nest = self.create_client(Trigger, "register/nest")  # ros_odometry
-        self.create_timer(control_period, self._step)
-        self.create_timer(evaluation_period, self._evaluate)
 
     def _on_proximity(self, msg: Float32MultiArray) -> None:
         self.robot.proximity = list(msg.data)
+        self._on_reading("proximity")
 
     def _on_ground(self, msg: Float32MultiArray) -> None:
         self.robot.ground = list(msg.data)
+        self._on_reading("ground")
+
+    def _on_reading(self, sensor: str) -> None:
+        self.fresh.add(sensor)
+        if len(self.fresh) == 2:
+            self.fresh.clear()
+            if self.robot.step_counter > 0 and self.robot.step_counter % self.evaluation_steps == 0:
+                self._evaluate()
+            self._step()
 
     def _on_robot_ahead(self, msg: Bool) -> None:
         self.robot.robot_ahead = msg.data

@@ -23,7 +23,7 @@
  *                                 [range [m], bearing [rad, positive left]] one after the other; every step, empty if
  *                                 none; the robot broadcasts through range_and_bearing so that the others hear it)
  *   subscribes /<id>/motors     geometry_msgs/Twist         (linear.x [m/s], angular.z [rad/s])
- * The published topics keep their last message (transient local, depth 1), so late joiners get it.
+ * All topics keep their last message (transient local, depth 1), so late joiners get it.
  * Requires the differential_steering and range_and_bearing actuators, and the Thymio_proximity, Thymio_ground and
  * Thymio_range_and_bearing sensors.
  *
