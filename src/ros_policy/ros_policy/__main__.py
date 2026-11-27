@@ -24,7 +24,7 @@ class Policy(Node):
         param = lambda name, value: self.declare_parameter(name, value).value
         self.max_behaviors = param("max_behaviors", 5)
         self.max_transitions = param("max_transitions", 3)           # per behavior
-        self.mutation_rate = param("mutation_rate", 0.2)             # probability of each change (see mutate)
+        self.mutation_rate = param("mutation_rate", 0.05)            # probability of each change (see mutate)
         evaluation_period = param("evaluation_period", 300.0)        # s each FSM runs before being evaluated
         grace_period = param("grace_period", 10.0)                   # s at the start of a trial that are not scored
         self.reevaluation = param("reevaluation_probability", 0.1)   # chance to run the best again, not a mutant
