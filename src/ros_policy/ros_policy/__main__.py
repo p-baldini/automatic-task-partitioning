@@ -14,7 +14,6 @@ from std_srvs.srv import Trigger
 from .fsm import FSM
 from .fsms import mutate, random_fsm
 from .state import State, Zone
-from .transitions.wide import is_wide
 
 
 class Policy(Node):
@@ -93,9 +92,6 @@ class Policy(Node):
             self.evaluated = self.score  # the score counts from here: the start is still the previous FSM's doing
         previous = self.fsm.state
         self.fsm.step()
-        if is_wide(self.robot.front, self.threshold):  # never push against walls: odometry would count it as motion
-            linear, angular = self.robot.direction()
-            self.robot.set_velocity(min(0.0, linear), angular)  # TODO move in behaviors
         if self.fsm.state is not previous:
             self._log_switch(previous)
         self.robot.step_counter += 1

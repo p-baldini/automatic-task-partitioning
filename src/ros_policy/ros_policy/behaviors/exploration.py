@@ -13,8 +13,9 @@ MAX_TURN = math.ceil(2 * math.pi / (ANGULAR_SPEED := 1.5) / 0.1)    # 2π / 1.5 
 class Exploration(Behavior):
     """Random walk: straight runs and turns in place, both of random duration (in steps)."""
 
-    def __init__(self, robot_state: State, movement_mu: float, movement_sigma: float) -> None:
+    def __init__(self, robot_state: State, movement_mu: float, movement_sigma: float, threshold: float = 0.1) -> None:
         self.state = robot_state
+        self.threshold = threshold  # proximity in [0,1] above which a side obstacle triggers a turn
         # convert desired mu to lognormal mu; sigma is 0.5
         self.movement_parameters = (
             math.log(movement_mu ** 2 / math.sqrt(movement_mu ** 2 + movement_sigma ** 2)), # mu
@@ -27,7 +28,13 @@ class Exploration(Behavior):
         self.duration = random.lognormvariate(*self.movement_parameters)
 
     def step(self) -> None:
-        if self.duration <= 0:
+        if max(self.state.front[:2]) > self.threshold:      # obstacle on the left: turn right in place
+            self.state.set_heading(magnitude=1, angle=-math.pi)
+            self.duration = random.randint(0, MAX_TURN)
+        elif max(self.state.front[3:]) > self.threshold:    # obstacle on the right: turn left in place
+            self.state.set_heading(magnitude=1, angle=math.pi)
+            self.duration = random.randint(0, MAX_TURN)
+        elif self.duration <= 0:                            # continue action until end
             if self.state.motors[0] == self.state.motors[1]:
                 self.state.set_heading(magnitude=1, angle=random.choice((-math.pi, math.pi)))
                 self.duration = random.randint(0, MAX_TURN)
