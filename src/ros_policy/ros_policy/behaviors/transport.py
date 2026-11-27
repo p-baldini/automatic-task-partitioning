@@ -36,7 +36,8 @@ class Transport(Behavior):
     sees it with the target within half `tolerance`), and approaches it again.
 
     Done, standing still, once within `radius` of the target, or when it cannot go on: what lies ahead looks wider than
-    a prey for `wide_steps` steps in a row, or is a robot; or nothing is ahead for `lost_time`.
+    a prey for `wide_steps` steps in a row, or is a robot; or nothing is ahead for `lost_time`. Never drives forward
+    while something wide (a wall, see `is_wide`) is ahead.
     """
 
     def __init__(self, robot_state: State, target: Target, speed: float = 0.05, approach_speed: float = 0.03,
@@ -100,20 +101,25 @@ class Transport(Behavior):
         self.phase = Phase.BACKOFF
 
     def move(self, target: Optional[Tuple[float, float]]) -> None:
+        linear, angular = self.velocity(target)
+        # never push against walls: odometry would count it as motion
+        self.state.set_velocity(min(0.0, linear) if is_wide(self.state.front, self.threshold) else linear, angular)
+
+    def velocity(self, target: Optional[Tuple[float, float]]) -> Tuple[float, float]:
+        """Linear [m/s] and angular [rad/s] speed of the current phase."""
         front = self.state.front
         if self.phase is Phase.PUSH:
             touching = max(front) > self.contact  # before, steering would miss the object and speed would kick it away
             homing = self.homing_gain * target[1] if touching else 0.0
             homing = max(-self.max_homing, min(self.max_homing, homing))
             centering = self.centering_gain * (front[0] + front[1] - front[3] - front[4])
-            self.state.set_velocity(self.speed if touching else self.approach_speed, homing + centering)
-        elif self.phase is Phase.DONE:
-            self.state.set_velocity(0.0, 0.0)
-        elif self.phase is Phase.BACKOFF:
-            self.state.set_velocity(-State.MAX_WHEEL_SPEED, 0.0)
-        elif self.phase is Phase.TURN:
-            self.state.set_velocity(0.0, -self.side * State.ANGULAR_SPEED)
-        elif self.phase is Phase.ARC:
-            self.state.set_velocity(self.arc_speed, self.side * self.arc_speed / ORBIT_RADIUS)
-        else:  # RETURN: turn slowly back towards the object
-            self.state.set_velocity(0.0, self.side * State.ANGULAR_SPEED / 2)
+            return self.speed if touching else self.approach_speed, homing + centering
+        if self.phase is Phase.DONE:
+            return 0.0, 0.0
+        if self.phase is Phase.BACKOFF:
+            return -State.MAX_WHEEL_SPEED, 0.0
+        if self.phase is Phase.TURN:
+            return 0.0, -self.side * State.ANGULAR_SPEED
+        if self.phase is Phase.ARC:
+            return self.arc_speed, self.side * self.arc_speed / ORBIT_RADIUS
+        return 0.0, self.side * State.ANGULAR_SPEED / 2  # RETURN: turn slowly back towards the object
