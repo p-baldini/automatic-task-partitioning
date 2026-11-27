@@ -8,7 +8,7 @@ from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from rclpy.signals import SignalHandlerOptions
 from geometry_msgs.msg import Twist, Vector3
 from rosgraph_msgs.msg import Clock
-from std_msgs.msg import Bool, Float32MultiArray, Float64
+from std_msgs.msg import Float32MultiArray, Float64
 from std_srvs.srv import Trigger
 
 from .fsm import FSM
@@ -59,7 +59,7 @@ class Policy(Node):
         self.motors_pub = self.create_publisher(Twist, "motors", lockstep)
         self.create_subscription(Float32MultiArray, "proximity", self._on_proximity, lockstep)
         self.create_subscription(Float32MultiArray, "ground", self._on_ground, lockstep)
-        self.create_subscription(Bool, "robot_ahead", self._on_robot_ahead, 10)
+        self.create_subscription(Float32MultiArray, "neighbors", self._on_neighbors, lockstep)
         self.create_subscription(Float64, "score", self._on_score, 10)
         self.create_subscription(Vector3, "positions/nest", self._on_nest, 10)
         self.register_nest = self.create_client(Trigger, "register/nest")  # ros_odometry
@@ -78,8 +78,8 @@ class Policy(Node):
     def _on_ground(self, msg: Float32MultiArray) -> None:
         self.robot.ground = list(msg.data)
 
-    def _on_robot_ahead(self, msg: Bool) -> None:
-        self.robot.robot_ahead = msg.data
+    def _on_neighbors(self, msg: Float32MultiArray) -> None:
+        self.robot.neighbors = list(zip(msg.data[0::2], msg.data[1::2]))  # (range, bearing) pairs
 
     def _on_nest(self, msg: Vector3) -> None:
         self.robot.nest = (msg.x, msg.y)

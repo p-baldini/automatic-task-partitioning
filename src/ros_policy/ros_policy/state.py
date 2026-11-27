@@ -4,7 +4,7 @@ import math
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Optional, Tuple
+from typing import List, Optional, Tuple
 
 
 class Zone(Enum):
@@ -33,7 +33,13 @@ class State:
     motors: Tuple[2 * float] = None     # 2 values in [0,1]: left and right speeds.
     nest: Optional[Tuple[float, float]] = None  # vector [m] from the robot to the nest, in the robot frame (x forward,
                                                 # y left), from ros_odometry; None while the nest is unknown.
-    robot_ahead: bool = False                   # whether a robot is ahead (from the robot_ahead topic)
+    neighbors: List[Tuple[float, float]] = ()   # (range [m], bearing [rad, positive left]) of the robots heard through
+                                                # range and bearing (only those facing the robot with front or rear)
+
+    @property
+    def robot_ahead(self) -> bool:
+        """Whether another robot is heard right ahead: what the front sensors see there is not (just) a prey."""
+        return any(r <= 0.2 and abs(b) <= math.radians(60) for r, b in self.neighbors)
 
     @property
     def nest_location(self) -> Optional[Tuple[float, float]]:
