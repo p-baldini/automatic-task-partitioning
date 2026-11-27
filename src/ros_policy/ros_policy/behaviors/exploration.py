@@ -28,7 +28,7 @@ class Exploration(Behavior):
         self.duration = random.lognormvariate(*self.movement_parameters)
 
     def step(self) -> None:
-        if max(self.state.front[:2]) > self.threshold:      # obstacle on the left: turn right in place
+        if max(self.state.front[:3]) > self.threshold:      # obstacle on the left: turn right in place
             self.state.set_heading(magnitude=1, angle=-math.pi)
             self.duration = random.randint(0, MAX_TURN)
         elif max(self.state.front[3:]) > self.threshold:    # obstacle on the right: turn left in place
