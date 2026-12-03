@@ -3,15 +3,27 @@
 #include <algorithm>
 #include <cctype>
 
+#include <argos3/core/simulator/physics_engine/physics_engine.h>
+#include <argos3/core/simulator/simulator.h>
+#include <argos3/core/simulator/space/space.h>
 #include <argos3/core/utility/logging/argos_log.h>
 
 using namespace argos;
 
 namespace
 {
-    // Distance between the wheels [m]. Must match the kinematics of the simulated
-    // Thymio (Thymio_WHEEL_DISTANCE in thymio_measures.cpp).
+    // Distance between the wheels [m]. Must match the kinematics of the simulated Thymio.
     constexpr Real INTERWHEEL_DISTANCE = 0.08;
+
+    // Velocities kept for a late subscriber: the odometry must integrate every one, even when it falls behind
+    constexpr size_t VELOCITY_DEPTH = 1000;
+
+    // Simulation time of the current step, as the loop functions publish it on /clock
+    rclcpp::Time SimulationTime()
+    {
+        static const auto lTickNs = static_cast<int64_t>(std::llround(CPhysicsEngine::GetSimulationClockTick() * 1e9));
+        return rclcpp::Time(static_cast<int64_t>(CSimulator::GetInstance().GetSpace().GetSimulationClock()) * lTickNs);
+    }
 
     /* ROS names allow only [A-Za-z0-9_] and must not start with a digit */
     std::string ToRosName(std::string str_id)
@@ -75,6 +87,8 @@ void CRosThymio::Init(TConfigurationNode& t_node)
     m_pcProximityPub = m_pcNode->create_publisher<std_msgs::msg::Float32MultiArray>("proximity", cQoS);
     m_pcGroundPub = m_pcNode->create_publisher<std_msgs::msg::Float32MultiArray>("ground", cQoS);
     m_pcNeighborsPub = m_pcNode->create_publisher<std_msgs::msg::Float32MultiArray>("neighbors", cQoS);
+    m_pcVelocityPub = m_pcNode->create_publisher<geometry_msgs::msg::TwistStamped>("velocity",
+                                                                                   rclcpp::QoS(VELOCITY_DEPTH));
 
     auto cCmdVelCallback = [this](const geometry_msgs::msg::Twist::SharedPtr pc_msg)
     {
@@ -116,6 +130,13 @@ void CRosThymio::ControlStep()
     fLeft = std::clamp(fLeft, -m_fMaxWheelSpeed, m_fMaxWheelSpeed);
     fRight = std::clamp(fRight, -m_fMaxWheelSpeed, m_fMaxWheelSpeed);
     m_pcWheels->SetLinearVelocity(fLeft, fRight);
+
+    /* The wheels move at this velocity from now on: from the next step, which starts at the current time */
+    geometry_msgs::msg::TwistStamped cVelocity;
+    cVelocity.header.stamp = SimulationTime();
+    cVelocity.twist.linear.x = (fLeft + fRight) / 2.0 / 100.0;                       // cm/s -> m/s
+    cVelocity.twist.angular.z = (fRight - fLeft) / 100.0 / INTERWHEEL_DISTANCE;
+    m_pcVelocityPub->publish(cVelocity);
 }
 
 void CRosThymio::Reset()
@@ -132,6 +153,7 @@ void CRosThymio::Destroy()
     m_pcGroundPub.reset();
     m_pcNeighborsPub.reset();
     m_pcProximityPub.reset();
+    m_pcVelocityPub.reset();
     m_pcNode.reset();
 }
 

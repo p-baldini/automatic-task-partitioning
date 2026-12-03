@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use geometry_msgs::msg::{Twist, Vector3};
 use rclrs::{Context, CreateBasicExecutor, IntoTimerOptions, RclrsError, RclrsErrorFilter, SpinOptions, log_error};
-use std_msgs::msg::{Float32MultiArray, Float64, UInt8MultiArray};
+use std_msgs::msg::{Float32MultiArray, Float64};
 use std_srvs::srv::{Trigger, Trigger_Request, Trigger_Response};
 
 mod evaluation;
@@ -18,15 +18,17 @@ fn main() -> Result<(), RclrsError> {
 
     let score = node.create_publisher::<Float64>("score")?;
     let register_nest = node.create_client::<Trigger>("register/nest")?; // ros_odometry
-    let worker = node.create_worker(Evaluation::new(threshold as f32));
+    let worker = node.create_worker(Evaluation::new(threshold as f32, period));
 
     // Keep every handle until spinning: dropping one stops its subscription or timer
-    let _proximity = worker.create_subscription("proximity", |e: &mut Evaluation, msg: Float32MultiArray| e.proximity = msg.data)?;
-    let _ground = worker.create_subscription("ground", |e: &mut Evaluation, msg: Float32MultiArray| e.ground = msg.data)?;
-    let _motors = worker.create_subscription("motors", |e: &mut Evaluation, msg: Twist| e.command = (msg.linear.x, msg.angular.z))?;
-    let _nest = worker.create_subscription("positions/nest", |e: &mut Evaluation, msg: Vector3| e.nest = Some((msg.x, msg.y)))?;
-    let _messages = worker.create_subscription("messages", |e: &mut Evaluation, msg: UInt8MultiArray| e.inbox.push(msg.data))?;
-    let _timer = worker.create_timer_repeating(Duration::from_secs_f64(period).node_time(), move |e: &mut Evaluation| {
+    let _prx = worker.create_subscription("proximity", |e: &mut Evaluation, msg: Float32MultiArray| e.proximity = msg.data)?;
+    let _gnd = worker.create_subscription("ground", |e: &mut Evaluation, msg: Float32MultiArray| e.ground = msg.data)?;
+    let _whl = worker.create_subscription("motors", |e: &mut Evaluation, msg: Twist| e.command = (msg.linear.x, msg.angular.z))?;
+    let _nst = worker.create_subscription("positions/nest", |e: &mut Evaluation, msg: Vector3| e.nest = Some((msg.x, msg.y)))?;
+    let _ngb = worker.create_subscription("neighbors", |e: &mut Evaluation, msg: Float32MultiArray| {
+        e.neighbors = msg.data.chunks_exact(2).map(|pair| (pair[0], pair[1])).collect() // (range, bearing) pairs
+    })?;
+    let _tmr = worker.create_timer_repeating(Duration::from_secs_f64(period).node_time(), move |e: &mut Evaluation| {
         e.step();
         if let Err(error) = score.publish(Float64 { data: e.score }) {
             log_error!("evaluation", "cannot publish the score: {error}");

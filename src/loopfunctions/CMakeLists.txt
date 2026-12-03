@@ -6,6 +6,8 @@ add_library(loopfunctions MODULE
 
 target_link_libraries(loopfunctions
     argos3core_simulator
+    argos3plugin_simulator_entities
+    argos3plugin_simulator_thymio
     rclcpp::rclcpp
     ${rosgraph_msgs_TARGETS}
 )

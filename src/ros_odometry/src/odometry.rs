@@ -1,36 +1,36 @@
-//! Dead reckoning of the robot pose from the motor commands, and of the vectors to the positions registered on the way.
+//! Dead reckoning of the robot pose from the velocity of its wheels, and of the vectors to the positions registered on
+//! the way.
 
-const INTERWHEEL_DISTANCE: f64 = 0.08; // m, as in ros_thymio
-
-/// Pose of the robot estimated by integrating the commanded speeds, in the frame of its start-up pose (x forward, y
-/// left, angles counterclockwise), plus a set of positions, each registered (and re-registered) along the way.
+/// Pose of the robot estimated by integrating the velocity its wheels move at, in the frame of its start-up pose (x
+/// forward, y left, angles counterclockwise), plus a set of positions, each registered (and re-registered) along the way.
 #[derive(Default)]
 pub struct Odometry {
-    max_wheel_speed: f64,              // m/s, the clamp ros_thymio applies to each wheel
-    pub command: (f64, f64),           // linear [m/s] and angular [rad/s] speed last commanded
-    pub pose: (f64, f64, f64),         // x [m], y [m] and heading [rad, in (-pi,pi]]
+    velocity: (f64, f64),               // linear [m/s] and angular [rad/s] speed since `since`
+    since: Option<f64>,                 // time [s] the velocity holds from; None before the first one
+    pub pose: (f64, f64, f64),          // x [m], y [m] and heading [rad, in (-pi,pi]]
     positions: Vec<Option<(f64, f64)>>, // x and y [m] of each position; None until registered
 }
 
 impl Odometry {
-    /// An odometry for a robot whose wheels move at most at `max_wheel_speed` [m/s], tracking `count` positions.
-    pub fn new(max_wheel_speed: f64, count: usize) -> Self {
-        Self { max_wheel_speed, positions: vec![None; count], ..Default::default() }
+    /// An odometry tracking `count` positions.
+    pub fn new(count: usize) -> Self {
+        Self { positions: vec![None; count], ..Default::default() }
     }
 
-    /// Linear [m/s] and angular [rad/s] speed the robot actually moves at: the command with the wheel speeds clamped
-    /// as ros_thymio does.
-    pub fn velocity(&self) -> (f64, f64) {
-        let (linear, angular) = self.command;
-        let wheel = |speed: f64| speed.clamp(-self.max_wheel_speed, self.max_wheel_speed);
-        let left = wheel(linear - angular * INTERWHEEL_DISTANCE / 2.0);
-        let right = wheel(linear + angular * INTERWHEEL_DISTANCE / 2.0);
-        ((left + right) / 2.0, (right - left) / INTERWHEEL_DISTANCE)
+    /// From `time` [s] on, the robot moves at `velocity` (linear [m/s], angular [rad/s]): first move it as the
+    /// previous velocity did until then. Returns whether the robot moved.
+    pub fn drive(&mut self, velocity: (f64, f64), time: f64) -> bool {
+        let moved = match self.since {
+            Some(since) => self.step(time - since),
+            None => false,
+        };
+        (self.velocity, self.since) = (velocity, Some(time));
+        moved
     }
 
-    /// Move the robot as the last command does in `dt` seconds. Returns whether the robot moved.
-    pub fn step(&mut self, dt: f64) -> bool {
-        let (linear, angular) = self.velocity();
+    /// Move the robot as the current velocity does in `dt` seconds. Returns whether the robot moved.
+    fn step(&mut self, dt: f64) -> bool {
+        let (linear, angular) = self.velocity;
         if linear == 0.0 && angular == 0.0 {
             return false;
         }

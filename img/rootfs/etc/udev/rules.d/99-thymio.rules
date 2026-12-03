@@ -1,0 +1,2 @@
+# Thymio II (cable, 0617:000a) or its wireless dongle (0617:000c): /dev/thymio, which systemd tracks as dev-thymio.device
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0617", ATTRS{idProduct}=="000[ac]", SYMLINK+="thymio", GROUP="dialout", MODE="0660", TAG+="systemd"

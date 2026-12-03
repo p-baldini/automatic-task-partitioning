@@ -1,0 +1,22 @@
+[Unit]
+Description=Experiment: nodes of this robot (Thymio driver, gossip, policy, evaluation)
+# Runs while the Thymio is plugged in (see 99-thymio.rules)
+BindsTo=dev-thymio.device
+After=dev-thymio.device network-online.target
+Wants=network-online.target
+
+[Service]
+User=radxa
+SupplementaryGroups=dialout
+# ROBOT_ID and ROS_DOMAIN_ID, written by img/customize.sh
+EnvironmentFile=/etc/experiment.env
+WorkingDirectory=/opt/experiment
+ExecStart=/usr/local/bin/pixi run --frozen -e robot robot ${ROBOT_ID} /dev/thymio
+# SIGINT reaches every node: the policy and the driver stop the motors before exiting
+KillSignal=SIGINT
+TimeoutStopSec=15
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=dev-thymio.device

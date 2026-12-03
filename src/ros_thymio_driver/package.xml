@@ -1,0 +1,17 @@
+<?xml version="1.0"?>
+<package format="3">
+    <name>ros_thymio_driver</name>
+    <version>0.1.0</version>
+    <description>ROS 2 driver of a physical Thymio, with the same topics as the simulated one (ros_thymio)</description>
+    <maintainer email="paolo.baldini.phd@gmail.com">Paolo Baldini</maintainer>
+    <license>TODO</license>
+
+    <exec_depend>rclpy</exec_depend>
+    <exec_depend>geometry_msgs</exec_depend>
+    <exec_depend>std_msgs</exec_depend>
+    <!-- thymiodirect (PyPI) has no rosdep key: it comes from the pixi "robot" environment -->
+
+    <export>
+        <build_type>ament_python</build_type>
+    </export>
+</package>

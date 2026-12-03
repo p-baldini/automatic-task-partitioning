@@ -1,0 +1,17 @@
+[package]
+name = "ros_policy_rust"
+version = "0.1.0"
+edition = "2021"
+autotests = false # tests/ holds unit tests of the binary, included by the modules in src/
+
+[[bin]]
+name = "policy"
+path = "src/main.rs"
+
+[dependencies]
+rclrs = "0.7"
+std_msgs = "*"
+std_srvs = "*"
+geometry_msgs = "*"
+fastrand = "2"
+ros_utils = { path = "../ros_utils" }

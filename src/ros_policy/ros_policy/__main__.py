@@ -26,12 +26,12 @@ class Policy(Node):
         self.mutation_rate = param("mutation_rate", 0.05)            # probability of each change (see mutate)
         evaluation_period = param("evaluation_period", 300.0)        # s each FSM runs before being evaluated
         grace_period = param("grace_period", 10.0)                   # s at the start of a trial that are not scored
-        self.reevaluation = param("reevaluation_probability", 0.1)   # chance to run the best again, not a mutant
+        self.reevaluation = param("reevaluation_probability", 0.2)   # chance to run the best again, not a mutant
         self.discount = param("discount", 0.95)                      # the best score shrinks by this at each evaluation
         self.bootstrap_score = param("bootstrap_score", 0.0)         # random FSMs are run until one scores this much
         seed = param("seed", -1)                                     # < 0: random
         control_period = param("control_period", 0.1)                # s, the ARGoS tick (1 / ticks_per_second)
-        self.threshold = param("obstacle_threshold", 0.1)            # proximity in [0,1]
+        #self.threshold = param("obstacle_threshold", 0.1)            # proximity in [0,1]
 
         self.rng = rng = random.Random(None if seed < 0 else seed)
         self.robot = State(step_counter=0, proximity=[0.0] * 7, ground=[], motors=[0.0, 0.0])

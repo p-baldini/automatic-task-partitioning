@@ -10,10 +10,11 @@
 
 #include <rclcpp/rclcpp.hpp>
 #include <geometry_msgs/msg/twist.hpp>
+#include <geometry_msgs/msg/twist_stamped.hpp>
 #include <std_msgs/msg/float32_multi_array.hpp>
 
 /**
- * Thymio controller that exposes the robot to ROS 2.
+ * Thymio controller that exposes the robot to ROS2.
  *
  * Each robot gets its own node, namespaced by its (sanitized) ARGoS id:
  *   publishes  /<id>/proximity  std_msgs/Float32MultiArray  (7 readings, [0,1]:
@@ -22,8 +23,11 @@
  *   publishes  /<id>/neighbors  std_msgs/Float32MultiArray  (the robots heard through range and bearing, as pairs
  *                                 [range [m], bearing [rad, positive left]] one after the other; every step, empty if
  *                                 none; the robot broadcasts through range_and_bearing so that the others hear it)
+ *   publishes  /<id>/velocity   geometry_msgs/TwistStamped  (linear.x [m/s], angular.z [rad/s] the wheels move at from
+ *                                 the stamp on: the command, clamped; stamped with the simulation time; every step)
  *   subscribes /<id>/motors     geometry_msgs/Twist         (linear.x [m/s], angular.z [rad/s])
- * All topics keep their last message (transient local, depth 1), so late joiners get it.
+ * All topics but velocity keep their last message (transient local, depth 1), so late joiners get it; velocity keeps
+ * the last 1000 instead, so that a subscriber that falls behind (the odometry) still gets each one.
  * Requires the differential_steering and range_and_bearing actuators, and the Thymio_proximity, Thymio_ground and
  * Thymio_range_and_bearing sensors.
  *
@@ -45,16 +49,19 @@ class CRosThymio : public argos::CCI_Controller
         void Destroy() override;
 
     private:
+        // Pointers to actuators and sensors of the robot
         argos::CCI_DifferentialSteeringActuator* m_pcWheels = nullptr;
         argos::CCI_ThymioProximitySensor*        m_pcProximity = nullptr;
         argos::CCI_ThymioGroundSensor*           m_pcGround = nullptr;
         argos::CCI_RangeAndBearingSensor*        m_pcRABSensor = nullptr;
 
+        // ROS2 nodes, topics and subscriptions
         rclcpp::Node::SharedPtr m_pcNode;
-        std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> m_pcExecutor;  // made after rclcpp::init
+        std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> m_pcExecutor;
         rclcpp::Publisher<std_msgs::msg::Float32MultiArray>::SharedPtr m_pcProximityPub;
         rclcpp::Publisher<std_msgs::msg::Float32MultiArray>::SharedPtr m_pcGroundPub;
         rclcpp::Publisher<std_msgs::msg::Float32MultiArray>::SharedPtr m_pcNeighborsPub;
+        rclcpp::Publisher<geometry_msgs::msg::TwistStamped>::SharedPtr m_pcVelocityPub;
         rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr     m_pcCmdVelSub;
 
         geometry_msgs::msg::Twist m_cCmdVel;
